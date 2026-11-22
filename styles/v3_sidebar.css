@@ -256,6 +256,406 @@
   overflow: visible !important;
 }
 
+#igt-unsend-history {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  color: #eeeef2 !important;
+}
+
+#igt-unsend-heading {
+  margin: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#igt-unsend-history label:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  color: #d7d7e0 !important;
+}
+
+#igt-unsend-history input[type="checkbox"] {
+  margin: 0;
+  accent-color: #8da3ff;
+}
+
+#igt-unsend-status {
+  margin: 12px 0 0;
+  padding: 14px 12px;
+  border: 1px solid #3a3b46;
+  border-radius: 12px;
+  background: #202129;
+  color: #dedee8;
+  text-align: center;
+}
+
+#igt-unsend-list {
+  display: grid;
+  gap: 4px;
+  max-height: 270px;
+  overflow: auto;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#igt-unsend-list:empty {
+  display: none;
+}
+
+#igt-unsend-list .igt-unsend-person {
+  appearance: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #f2f2f7;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#igt-unsend-list .igt-unsend-person:hover,
+#igt-unsend-list .igt-unsend-person[aria-expanded="true"] {
+  border-color: #414354;
+  background: #292a35;
+}
+
+#igt-unsend-list .igt-unsend-person strong {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#igt-unsend-list .igt-unsend-person-count {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-width: 27px;
+  min-height: 27px;
+  padding: 0 4px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #bd2c48;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+#igt-unsend-list .igt-unsend-person-arrow {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #30313c;
+  color: #dfdfeb;
+}
+
+#igt-unsend-list .igt-unsend-person-arrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: translateX(-2px) rotate(45deg);
+}
+
+#igt-unsend-list .igt-unsend-person:hover .igt-unsend-person-arrow,
+#igt-unsend-list .igt-unsend-person[aria-expanded="true"] .igt-unsend-person-arrow {
+  background: #414357;
+  color: #fff;
+}
+
+.igt-unsend-avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e6def4;
+  color: #543a72;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.igt-unsend-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.igt-unsend-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.igt-unsend-clear {
+  appearance: none;
+  padding: 7px 13px;
+  border: 1px solid #833f48;
+  border-radius: 9px;
+  background: #351c24;
+  color: #ff9ba2;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.igt-unsend-clear:hover:not(:disabled) {
+  background: #4b232e;
+  color: #ffc1c5;
+}
+
+.igt-unsend-clear:disabled {
+  opacity: 0.57;
+  cursor: default;
+}
+
+#igt-unsend-history button:focus-visible,
+#igt-unsend-detail button:focus-visible,
+#igt-unsend-messages:focus-visible {
+  outline: 2px solid #8b87ee;
+  outline-offset: 2px;
+}
+
+#igt-unsend-detail[hidden], #igt-unsend-status[hidden] {
+  display: none !important;
+}
+
+#igt-unsend-detail {
+  position: fixed;
+  z-index: 1000000;
+  inset: 0 auto 0 580px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(468px, calc(100vw - 580px));
+  min-height: 0;
+  background: #fcfcff;
+  color: #252333;
+  border-inline: 1px solid #dedce7;
+  box-shadow: 12px 0 32px rgba(14, 12, 24, 0.3);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  color-scheme: light;
+}
+
+.igt-unsend-detail-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px;
+  border-bottom: 1px solid #e6e1ed;
+  background: #f3effa;
+}
+
+#igt-unsend-detail-title {
+  margin: 0;
+  color: #282139;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+#igt-unsend-detail-close {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e0d7ec;
+  border-radius: 50%;
+  background: #fcfaff;
+  color: #5a4774;
+  font: inherit;
+  cursor: pointer;
+}
+
+#igt-unsend-detail-close:hover {
+  background: #e8def3;
+}
+
+#igt-unsend-detail-clear {
+  border-color: #e7b7c0;
+  background: #fff3f5;
+  color: #a12c42;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#igt-unsend-detail-clear:hover:not(:disabled) {
+  background: #fde3e8;
+  color: #871e34;
+}
+
+#igt-unsend-messages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 16px 16px 24px;
+  list-style: none;
+}
+
+#igt-unsend-messages > li {
+  margin: 0 0 9px;
+}
+
+#igt-unsend-messages .igt-unsend-day {
+  display: block;
+  margin: 10px 0 10px;
+  color: #6b6679;
+  font-size: 11px;
+  text-align: center;
+}
+
+#igt-unsend-messages time {
+  display: block;
+  margin: 3px 4px 0 0;
+  color: #6b6679;
+  font-size: 11px;
+  text-align: right;
+}
+
+.igt-unsend-message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.igt-unsend-message-row .igt-unsend-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.igt-unsend-avatar-spacer {
+  visibility: hidden;
+}
+
+.igt-unsend-message-content {
+  min-width: 0;
+  max-width: min(85%, 360px);
+}
+
+.igt-unsend-bubble {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 16px 16px 16px 5px;
+  background: #eeecf5;
+  color: #252333;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.igt-unsend-bubble small {
+  display: block;
+  margin-top: 4px;
+  color: #6b6679;
+}
+
+.igt-unsend-bubble .igt-unsend-media-title {
+  font-weight: 600;
+}
+
+.igt-unsend-bubble .igt-unsend-media {
+  display: block;
+  max-width: 100%;
+  max-height: 250px;
+  margin-top: 6px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.igt-unsend-bubble audio.igt-unsend-media {
+  width: 260px;
+}
+
+#igt-unsend-detail .igt-unsend-zoom {
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+#igt-unsend-preview {
+  position: fixed;
+  inset: 0;
+  max-width: min(92vw, 1100px);
+  max-height: 90vh;
+  margin: auto;
+  padding: 8px;
+  border: 1px solid #55525f;
+  border-radius: 16px;
+  background: #181620;
+  color: #fff;
+  box-shadow: 0 12px 48px #0008;
+}
+
+#igt-unsend-preview::backdrop {
+  background: rgba(10, 9, 13, 0.8);
+}
+
+#igt-unsend-preview img {
+  display: block;
+  width: min(calc(92vw - 18px), 1080px);
+  height: min(calc(90vh - 18px), 840px);
+  margin: auto;
+  border-radius: 9px;
+  object-fit: contain;
+}
+
+#igt-unsend-preview form {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  margin: 0;
+}
+
+#igt-unsend-preview button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #fff4;
+  border-radius: 50%;
+  background: #181620dc;
+  color: #fff;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  #igt-unsend-detail {
+    inset-inline-start: 0;
+    width: min(580px, 100vw);
+  }
+}
+
 .igt-v3-sec-icon {
   width: 26px !important;
   height: 26px !important;

@@ -36,6 +36,7 @@
     adblock: true,
     videoSharpness: true,
     ghostViewOnce: true,
+    unsendArchive: false,
     hdAvatar: true
   };
 
@@ -56,6 +57,7 @@
       if (vs !== null) v3Settings.videoSharpness = vs !== 'false';
       if (ha !== null) v3Settings.hdAvatar = ha !== 'false';
       if (gvo !== null) v3Settings.ghostViewOnce = gvo !== 'false';
+      v3Settings.unsendArchive = localStorage.getItem('__igt_unsend_archive__') === 'true';
     } catch (_) { }
     syncSettingsToInjected();
   }
@@ -69,6 +71,10 @@
       if (key === 'videoSharpness') localStorage.setItem('__igt_video_sharpness__', String(v3Settings.videoSharpness));
       if (key === 'hdAvatar') localStorage.setItem('__igt_hd_avatar__', String(v3Settings.hdAvatar));
       if (key === 'ghostViewOnce') localStorage.setItem('__igt_ghost_view_once__', String(v3Settings.ghostViewOnce));
+      if (key === 'unsendArchive') {
+        localStorage.setItem('__igt_unsend_archive__', String(v3Settings.unsendArchive));
+        if (!v3Settings.unsendArchive) clearPendingArchiveMessages();
+      }
 
       if (isExtensionValid() && chrome.storage && chrome.storage.local) {
         chrome.storage.local.set({ igt_v3_settings: v3Settings }).catch(() => { });
@@ -88,27 +94,6 @@
   const DB_VERSION = 4; // Bump v4 để khởi tạo bảng dm_vault
   let dbInstance = null;
   let dbInitPromise = null;
-
-  async function cleanupOldInvalidMessagesInVault() {
-    try {
-      const db = await ensureDb();
-      if (!db || !db.objectStoreNames.contains('dm_vault')) return;
-      const tx = db.transaction('dm_vault', 'readwrite');
-      const store = tx.objectStore('dm_vault');
-      const req = store.openCursor();
-      req.onsuccess = (e) => {
-        const cursor = e.target.result;
-        if (cursor) {
-          const val = cursor.value;
-          // Tự động dọn dẹp các tin nhắn cũ trước phiên hoặc tin nhắn không bị thu hồi
-          if (val.isPreExisting || !val.isUnsent || (!val.unsentAt && val.timestamp < (EXTENSION_BOOT_TIME - 120000))) {
-            cursor.delete();
-          }
-          cursor.continue();
-        }
-      };
-    } catch (_) { }
-  }
 
   function initIndexedDB() {
     if (dbInitPromise) return dbInitPromise;
@@ -139,7 +124,13 @@
         dbInstance = e.target.result;
         resolve(dbInstance);
       };
-      request.onerror = () => resolve(null);
+      request.onerror = () => {
+        if (request.error?.name !== 'VersionError') return resolve(null);
+        // A newer build may already have opened this database. Reuse it without discarding saved messages.
+        const existing = indexedDB.open(DB_NAME);
+        existing.onsuccess = request.onsuccess;
+        existing.onerror = () => resolve(null);
+      };
     });
     return dbInitPromise;
   }
@@ -147,7 +138,6 @@
   async function ensureDb() {
     if (dbInstance) return dbInstance;
     return await initIndexedDB();
-    cleanupOldInvalidMessagesInVault();
   }
 
   async function dbSaveDmMessages(messages) {
@@ -168,15 +158,37 @@
               mediaUrl: msg.mediaUrl || '',
               mediaType: msg.mediaType || '',
               sender: msg.sender || '',
+              archiveSenderId: msg.archiveSenderId || '',
+              archiveSenderAvatar: msg.archiveSenderAvatar || '',
               isSelf: Boolean(msg.isSelf),
               timestamp: msg.timestamp || Date.now(),
+              archiveSentAt: msg.archiveSentAt || null,
               isUnsent: Boolean(msg.isUnsent),
-              unsentAt: msg.unsentAt || null
+              unsentAt: msg.unsentAt || null,
+              confirmedArchive: msg.confirmedArchive === true,
+              archiveAccountId: msg.archiveAccountId || '',
+              archiveMedia: msg.archiveMedia || null
             };
-            store.put(clean);
+            if (!clean.archiveMedia) {
+              store.put(clean);
+              return;
+            }
+            // Nhiều tab có thể cùng thấy một lần thu hồi. Giữ bản sao đã tải được nhiều dữ liệu hơn.
+            const existing = store.get(clean.id);
+            existing.onsuccess = () => {
+              const previous = existing.result;
+              const previousAssets = previous?.archiveMedia?.assets;
+              if (!previousAssets || previousAssets.length < clean.archiveMedia.assets.length) {
+                clean.archiveSentAt ||= previous?.archiveSentAt || null;
+                store.put(clean);
+              } else if (!previous.archiveSentAt && clean.archiveSentAt) {
+                store.put({ ...previous, archiveSentAt: clean.archiveSentAt });
+              }
+            };
           }
         });
         tx.oncomplete = () => resolve(true);
+        tx.onabort = () => resolve(false);
         tx.onerror = () => resolve(false);
       } catch (_) { resolve(false); }
     });
@@ -198,58 +210,43 @@
     });
   }
 
-  async function dbGetUnsentMessages(threadId = null) {
+  function matchesUnsendScope(message, scope) {
+    if (message.confirmedArchive !== true || message.isUnsent !== true || !(message.unsentAt > 0)) return false;
+    if (!message.archiveAccountId) return scope.threadIds.includes(message.threadId);
+    return message.archiveAccountId === scope.accountId;
+  }
+
+  async function dbReadUnsentMessages(scope) {
     const db = await ensureDb();
     return new Promise((resolve) => {
-      if (!db) return resolve([]);
+      if (!db || !scope.accountId) return resolve(null);
       try {
-        if (!db.objectStoreNames.contains('dm_vault')) return resolve([]);
         const tx = db.transaction('dm_vault', 'readonly');
-        const store = tx.objectStore('dm_vault');
-        const req = store.getAll();
-        req.onsuccess = () => {
-          // CHỈ LẤY CÁC TIN NHẮN THỰC SỰ BỊ THU HỒI
-          let list = (req.result || []).filter(m => m.isUnsent && m.unsentAt > 0);
-          if (threadId) list = list.filter(m => String(m.threadId) === String(threadId));
-          list.forEach(m => {
-            if (m.mediaUrl && isInstagramAvatarUrl(m.mediaUrl)) {
-              m.mediaUrl = '';
-              m.mediaType = '';
-            }
-          });
-          list.sort((a, b) => (b.unsentAt || b.timestamp || 0) - (a.unsentAt || a.timestamp || 0));
-          resolve(list);
-        };
-        req.onerror = () => resolve([]);
-      } catch (_) { resolve([]); }
+        const req = tx.objectStore('dm_vault').getAll();
+        req.onsuccess = () => resolve(req.result.filter(message => matchesUnsendScope(message, scope)));
+        req.onerror = () => resolve(null);
+      } catch (_) { resolve(null); }
     });
   }
 
-  async function dbClearUnsentMessages(threadId = null) {
+  async function dbClearUnsentMessages(scope, ids = null) {
     const db = await ensureDb();
     return new Promise((resolve) => {
-      if (!db) return resolve(false);
+      if (!db || !scope.accountId) return resolve(false);
       try {
         if (!db.objectStoreNames.contains('dm_vault')) return resolve(false);
         const tx = db.transaction('dm_vault', 'readwrite');
         const store = tx.objectStore('dm_vault');
-        if (!threadId) {
-          store.clear();
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        } else {
-          const index = store.index('threadId');
-          const req = index.openCursor(IDBKeyRange.only(String(threadId)));
-          req.onsuccess = (e) => {
-            const cursor = e.target.result;
-            if (cursor) {
-              if (cursor.value.isUnsent) cursor.delete();
-              cursor.continue();
-            }
-          };
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        }
+        const req = store.openCursor();
+        req.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (!cursor) return;
+          if ((!ids || ids.has(cursor.primaryKey)) && matchesUnsendScope(cursor.value, scope)) cursor.delete();
+          cursor.continue();
+        };
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => resolve(false);
+        tx.onerror = () => resolve(false);
       } catch (_) { resolve(false); }
     });
   }
@@ -994,16 +991,505 @@
     return { name, avatar };
   }
 
-  function showUnsendAlertBanner(item) {
-    // Deprecated / Cancelled
+  const pendingArchiveMessages = new Map();
+  const MAX_PENDING_ARCHIVE_MESSAGES = 250;
+  const MAX_PENDING_ARCHIVE_MEDIA = 6;
+  const MAX_ARCHIVE_MEDIA_BYTES = 12 * 1024 * 1024;
+  const ARCHIVE_MEDIA_LABELS = new Map([
+    ['image', 'Ảnh'], ['video', 'Video'], ['sticker', 'Sticker'], ['avatar', 'Sticker avatar'],
+    ['gif', 'GIF'], ['music', 'Nhạc'], ['audio', 'Tệp âm thanh']
+  ]);
+  const ARCHIVE_MEDIA_MIMES = new Map([
+    ['image', new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'])],
+    ['video', new Set(['video/mp4'])],
+    ['audio', new Set(['audio/mp4', 'video/mp4', 'audio/mpeg'])]
+  ]);
+  const archiveMediaUrls = new Set();
+  let archiveAccountId = '';
+  let archiveRenderVersion = 0;
+  let displayedArchiveAccountId = '';
+  let archiveParticipants = new Map();
+  let openArchiveParticipantId = '';
+  let archiveDetailVersion = '';
+
+  function clearPendingArchiveMessages() {
+    for (const message of pendingArchiveMessages.values()) message.controller?.abort();
+    pendingArchiveMessages.clear();
   }
 
-  function renderInlineUnsendCard(item, containerEl, parentContainer, nextSiblingNode) {
-    // Deprecated / Cancelled
+  function getArchiveMediaAsset(asset) {
+    if (!ARCHIVE_MEDIA_MIMES.has(asset?.type) || typeof asset.url !== 'string' || asset.url.length > 4096) return null;
+    try {
+      const url = new URL(asset.url);
+      if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+      const viaWorker = asset.type === 'audio' && url.hostname === 'cdn.fbsbx.com';
+      if (viaWorker || /(^|\.)(fbcdn\.net|cdninstagram\.com)$/.test(url.hostname)) return { type: asset.type, url: url.href, viaWorker };
+    } catch (_) { /* Đường dẫn không hợp lệ. */ }
+    return null;
   }
 
-  async function showUnsendHistoryModal(threadId = null) {
-    // Deprecated / Cancelled
+  async function readArchiveMediaAsset(asset, limit, signal) {
+    if (asset.viaWorker) {
+      const reply = await chrome.runtime.sendMessage({ action: 'fetch_archive_audio', url: asset.url, limit });
+      if (signal.aborted || !ARCHIVE_MEDIA_MIMES.get('audio').has(reply?.mime) || !Array.isArray(reply.parts)) return null;
+      const chunks = [];
+      let bytes = 0;
+      for (const part of reply.parts) {
+        const decoded = atob(part);
+        bytes += decoded.length;
+        if (bytes > limit) return null;
+        chunks.push(Uint8Array.from(decoded, char => char.charCodeAt(0)));
+      }
+      return bytes ? new Blob(chunks, { type: reply.mime }) : null;
+    }
+    const response = await fetch(asset.url, { credentials: 'omit', redirect: 'error', signal });
+    const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    const size = Number(response.headers.get('content-length'));
+    if (!response.ok || response.status === 206 || !ARCHIVE_MEDIA_MIMES.get(asset.type).has(type) || size > limit || !response.body) {
+      await response.body?.cancel();
+      return null;
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let length = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > limit) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value);
+      }
+      return length ? new Blob(chunks, { type }) : null;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  async function readArchiveMediaAssets(assets, signal) {
+    const saved = [];
+    let remaining = MAX_ARCHIVE_MEDIA_BYTES;
+    for (const asset of assets) {
+      if (!remaining || signal.aborted) break;
+      try {
+        const blob = await readArchiveMediaAsset(asset, remaining, signal);
+        if (!blob) continue;
+        remaining -= blob.size;
+        saved.push({ type: asset.type, blob });
+      } catch (_) { /* Tin có thể vẫn lưu được thông tin mô tả. */ }
+    }
+    return saved;
+  }
+
+  function addPendingArchiveMedia(entry, media) {
+    const input = Array.isArray(media.assets) ? media.assets.slice(0, 4) : [];
+    const assets = input.map(getArchiveMediaAsset).filter(Boolean);
+    entry.media = {
+      kind: media.kind,
+      title: typeof media.title === 'string' ? media.title.slice(0, 300) : '',
+      artist: typeof media.artist === 'string' ? media.artist.slice(0, 150) : '',
+      assetCount: input.length
+    };
+    if (!assets.length) return;
+    const loading = Array.from(pendingArchiveMessages.values()).filter(message => message.controller);
+    if (loading.length >= MAX_PENDING_ARCHIVE_MEDIA) {
+      const oldest = loading.find(message => !message.saving);
+      if (!oldest) return;
+      oldest.controller.abort();
+      delete oldest.controller;
+      delete oldest.mediaAssets;
+    }
+    const controller = new AbortController();
+    entry.controller = controller;
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    entry.mediaAssets = readArchiveMediaAssets(assets, controller.signal).finally(() => clearTimeout(timeout));
+  }
+
+  function getArchiveThreadId() {
+    return location.pathname.match(/^\/direct\/t\/(\d+)\/?$/)?.[1] || '';
+  }
+
+  function getArchiveAccountId() {
+    const uid = getCookie('ds_user_id');
+    return /^\d+$/.test(uid) ? uid : '';
+  }
+
+  function getArchiveScope() {
+    const routeId = getArchiveThreadId();
+    const threadIds = routeId ? [routeId] : [];
+    if (routeId) {
+      const acceptFbid = ({ detail }) => {
+        if (detail?.routeThreadId === routeId && typeof detail.fbid === 'string' && /^\d+$/.test(detail.fbid)) {
+          threadIds.push(`slide:${detail.fbid}`);
+        }
+      };
+      window.addEventListener('__IGT_DM_ARCHIVE_THREAD__', acceptFbid, { once: true });
+      window.dispatchEvent(new Event('__IGT_DM_ARCHIVE_THREAD_REQUEST__'));
+      window.removeEventListener('__IGT_DM_ARCHIVE_THREAD__', acceptFbid);
+    }
+    return { accountId: getArchiveAccountId(), threadIds };
+  }
+
+  window.addEventListener('__IGT_DM_ARCHIVE_UPDATE__', async (event) => {
+    if (!isExtensionValid() || !v3Settings.unsendArchive) return;
+    const accountId = getArchiveAccountId();
+    if (accountId !== archiveAccountId) {
+      clearPendingArchiveMessages();
+      archiveAccountId = accountId;
+    }
+    const update = event.detail;
+    if (!accountId || typeof update?.threadId !== 'string' || !/^(?:slide:)?\d{1,32}$/.test(update.threadId) ||
+        typeof update.id !== 'string' || !/^[\w.$:-]{1,200}$/.test(update.id)) return;
+    const { threadId, id, isUnsent, text, sender, media, profile, sentAt } = update;
+    if (!threadId.startsWith('slide:') && threadId !== getArchiveThreadId()) return;
+    const key = JSON.stringify([accountId, threadId, id]);
+    const pending = pendingArchiveMessages.get(key);
+    if (pending?.saving) return;
+    const hasText = typeof text === 'string' && text.trim() && text.length <= 10000;
+    const hasMedia = ARCHIVE_MEDIA_LABELS.has(media?.kind);
+    if (isUnsent === false && (hasText || hasMedia)) {
+      if (pending?.media) return;
+      pendingArchiveMessages.delete(key);
+      const senderId = typeof profile?.id === 'string' && /^\d{1,32}$/.test(profile.id) ? profile.id : '';
+      const senderAvatar = getArchiveMediaAsset({ type: 'image', url: profile?.avatar })?.url || '';
+      const entry = {
+        text: hasText ? text : '', timestamp: Date.now(), sender: typeof sender === 'string' ? sender.slice(0, 100) : '',
+        senderId, senderAvatar, sentAt: Number.isSafeInteger(sentAt) && sentAt > 0 && sentAt <= Date.now() + 300000 ? sentAt : pending?.sentAt
+      };
+      if (hasMedia) addPendingArchiveMedia(entry, media);
+      pendingArchiveMessages.set(key, entry);
+      if (pendingArchiveMessages.size > MAX_PENDING_ARCHIVE_MESSAGES) {
+        for (const [oldKey, oldMessage] of pendingArchiveMessages) {
+          if (oldMessage.saving) continue;
+          oldMessage.controller?.abort();
+          pendingArchiveMessages.delete(oldKey);
+          break;
+        }
+      }
+      return;
+    }
+
+    if (isUnsent !== true || !pending) return;
+    pending.saving = true;
+    const unsentAt = Date.now();
+    let archiveMedia = null;
+    if (pending.media) {
+      const assets = pending.mediaAssets ? await pending.mediaAssets : [];
+      if (!v3Settings.unsendArchive || accountId !== getArchiveAccountId() || pendingArchiveMessages.get(key) !== pending) return;
+      archiveMedia = { ...pending.media, assets };
+    }
+    const saved = await dbSaveDmMessages([{
+      id: key, threadId, text: pending.text, timestamp: pending.timestamp, sender: pending.sender,
+      archiveSenderId: pending.senderId, archiveSenderAvatar: pending.senderAvatar,
+      archiveSentAt: pending.sentAt,
+      isUnsent: true, unsentAt, confirmedArchive: true, archiveAccountId: accountId, archiveMedia
+    }]);
+    if (pendingArchiveMessages.get(key) === pending) {
+      if (saved) pendingArchiveMessages.delete(key);
+      else pending.saving = false;
+    }
+    if (accountId === getArchiveAccountId()) {
+      if (saved) await renderUnsendHistory();
+      else {
+        const status = document.getElementById('igt-unsend-status');
+        if (status) {
+          status.hidden = false;
+          status.textContent = 'Không lưu được tin nhắn đã thu hồi.';
+        }
+      }
+    }
+  });
+
+  function openUnsendImage(blob, alt) {
+    const preview = document.getElementById('igt-unsend-preview');
+    if (preview.open) return;
+    const image = preview.querySelector('img');
+    image.src = URL.createObjectURL(blob);
+    image.alt = alt;
+    preview.showModal();
+  }
+
+  function renderArchiveMedia(container, media) {
+    const label = ARCHIVE_MEDIA_LABELS.get(media.kind);
+    if (!label) return;
+    const heading = document.createElement('div');
+    heading.className = 'igt-unsend-media-title';
+    heading.textContent = [label, media.kind === 'music' ? media.title : '', media.artist].filter(Boolean).join(' · ');
+    container.appendChild(heading);
+    let shown = 0;
+    const assets = Array.isArray(media.assets) ? media.assets : [];
+    for (const asset of assets) {
+      if (!(asset.blob instanceof Blob) || !ARCHIVE_MEDIA_MIMES.get(asset.type)?.has(asset.blob.type)) continue;
+      const player = document.createElement(asset.type === 'image' ? 'img' : asset.type);
+      player.className = 'igt-unsend-media';
+      const url = URL.createObjectURL(asset.blob);
+      archiveMediaUrls.add(url);
+      if (asset.type === 'image') {
+        player.loading = 'lazy';
+        player.alt = media.title || label;
+        const zoom = document.createElement('button');
+        zoom.type = 'button';
+        zoom.className = 'igt-unsend-zoom';
+        zoom.setAttribute('aria-label', `Phóng to ${player.alt}`);
+        zoom.addEventListener('click', () => openUnsendImage(asset.blob, player.alt));
+        zoom.appendChild(player);
+        container.appendChild(zoom);
+      } else {
+        player.controls = true;
+        player.preload = 'metadata';
+        if (asset.type === 'video') player.playsInline = true;
+        player.setAttribute('aria-label', media.kind === 'music' && asset.type === 'audio' ? 'Đoạn nghe thử' : label);
+        container.appendChild(player);
+      }
+      player.src = url;
+      shown++;
+    }
+    if (!shown || shown < media.assetCount) {
+      const status = document.createElement('small');
+      status.textContent = shown ? 'Chỉ lưu được một phần nội dung đính kèm.' : 'Chưa lưu được dữ liệu đính kèm.';
+      container.appendChild(status);
+    }
+  }
+
+  function clearUnsendDetailMedia() {
+    for (const url of archiveMediaUrls) URL.revokeObjectURL(url);
+    archiveMediaUrls.clear();
+  }
+
+  function getUnsendParticipantButton(id) {
+    return Array.from(document.querySelectorAll('#igt-unsend-list button')).find(button => button.dataset.participant === id);
+  }
+
+  function closeUnsendDetail(restoreFocus = false) {
+    const detail = document.getElementById('igt-unsend-detail');
+    if (!detail) return;
+    const button = getUnsendParticipantButton(openArchiveParticipantId);
+    button?.setAttribute('aria-expanded', 'false');
+    openArchiveParticipantId = '';
+    archiveDetailVersion = '';
+    document.getElementById('igt-unsend-preview')?.close();
+    detail.hidden = true;
+    document.getElementById('igt-unsend-messages').replaceChildren();
+    clearUnsendDetailMedia();
+    if (restoreFocus) (button || document.getElementById('igt-unsend-heading'))?.focus();
+  }
+
+  function archiveNameKey(name) {
+    return (name || '').trim().toLocaleLowerCase();
+  }
+
+  function groupUnsendParticipants(messages) {
+    const inboxAvatars = new Map();
+    const conversations = document.querySelector('[role="main"] [role="navigation"], main nav');
+    for (const row of conversations?.querySelectorAll('[role="button"], button') ?? []) {
+      const name = archiveNameKey(row.querySelector('[dir="auto"]')?.textContent);
+      const image = row.querySelector('img');
+      const avatar = getArchiveMediaAsset({ type: 'image', url: image?.currentSrc || image?.src })?.url;
+      if (!name || !avatar) continue;
+      if (!inboxAvatars.has(name)) inboxAvatars.set(name, avatar);
+      else if (inboxAvatars.get(name) !== avatar) inboxAvatars.set(name, '');
+    }
+
+    // Bản ghi cũ có tên và ID chat. Chỉ ghép với ID người gửi mới khi cả hai cùng khớp.
+    const knownSenders = new Map();
+    const legacyKey = message => JSON.stringify([message.threadId, archiveNameKey(message.sender)]);
+    for (const message of messages) {
+      if (!message.archiveSenderId || !archiveNameKey(message.sender)) continue;
+      const key = legacyKey(message);
+      if (!knownSenders.has(key)) knownSenders.set(key, message.archiveSenderId);
+      else if (knownSenders.get(key) !== message.archiveSenderId) knownSenders.set(key, '');
+    }
+
+    const groups = new Map();
+    for (const message of messages) {
+      const key = legacyKey(message);
+      const senderId = message.archiveSenderId || knownSenders.get(key);
+      const id = senderId ? `sender:${senderId}` : key;
+      if (!groups.has(id)) groups.set(id, { id, name: '', avatar: '', messages: [] });
+      const participant = groups.get(id);
+      participant.name ||= message.sender?.trim();
+      participant.avatar ||= getArchiveMediaAsset({ type: 'image', url: message.archiveSenderAvatar })?.url || '';
+      participant.messages.push(message);
+    }
+    for (const participant of groups.values()) {
+      participant.avatar ||= inboxAvatars.get(archiveNameKey(participant.name)) || '';
+      participant.name ||= 'Người gửi chưa rõ';
+    }
+    return groups;
+  }
+
+  function createUnsendAvatar(participant) {
+    const avatar = document.createElement('span');
+    avatar.className = 'igt-unsend-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = Array.from(participant.name)[0].toLocaleUpperCase();
+    if (participant.avatar) {
+      const image = document.createElement('img');
+      image.alt = '';
+      image.addEventListener('error', () => image.remove(), { once: true });
+      image.src = participant.avatar;
+      avatar.appendChild(image);
+    }
+    return avatar;
+  }
+
+  function getUnsendMessageTime(message) {
+    if (message.archiveSentAt && Number.isFinite(Number(new Date(message.archiveSentAt)))) return { value: message.archiveSentAt, label: 'Gửi lúc' };
+    if (message.timestamp && Number.isFinite(Number(new Date(message.timestamp)))) return { value: message.timestamp, label: 'Ghi nhận lúc' };
+    return { value: message.unsentAt, label: 'Thu hồi lúc' };
+  }
+
+  function renderUnsendDetail(participant, focus = false) {
+    const detail = document.getElementById('igt-unsend-detail');
+    const messages = document.getElementById('igt-unsend-messages');
+    if (openArchiveParticipantId !== participant.id) getUnsendParticipantButton(openArchiveParticipantId)?.setAttribute('aria-expanded', 'false');
+    openArchiveParticipantId = participant.id;
+    getUnsendParticipantButton(participant.id)?.setAttribute('aria-expanded', 'true');
+    detail.hidden = false;
+    const title = document.getElementById('igt-unsend-detail-title');
+    const headingAvatar = document.getElementById('igt-unsend-detail-avatar');
+    title.textContent = `Tin nhắn thu hồi của ${participant.name}`;
+    document.getElementById('igt-unsend-detail-clear').disabled = false;
+    const version = JSON.stringify([participant.id, participant.name, participant.avatar, participant.messages.map(message => [
+      message.id, message.archiveSentAt, message.archiveMedia?.assets?.map(asset => asset.blob.size)
+    ])]);
+    if (version !== archiveDetailVersion) {
+      const nearBottom = focus || messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
+      archiveDetailVersion = version;
+      headingAvatar.replaceChildren(createUnsendAvatar(participant));
+      clearUnsendDetailMedia();
+      const fragment = document.createDocumentFragment();
+      const ordered = participant.messages.map(message => ({ message, time: getUnsendMessageTime(message) }));
+      ordered.sort((a, b) => a.time.value - b.time.value || a.message.unsentAt - b.message.unsentAt);
+      let previousDay = '';
+      for (const [index, { message, time }] of ordered.entries()) {
+        const item = document.createElement('li');
+        const date = new Date(time.value);
+        const day = date.toLocaleDateString('vi-VN');
+        if (day !== previousDay) {
+          const separator = document.createElement('span');
+          separator.className = 'igt-unsend-day';
+          separator.textContent = day;
+          item.appendChild(separator);
+          previousDay = day;
+        }
+        const row = document.createElement('div');
+        row.className = 'igt-unsend-message-row';
+        const avatar = createUnsendAvatar(participant);
+        if (ordered[index + 1]?.time.value - time.value < 60000) avatar.classList.add('igt-unsend-avatar-spacer');
+        const content = document.createElement('div');
+        content.className = 'igt-unsend-message-content';
+        const bubble = document.createElement('div');
+        bubble.className = 'igt-unsend-bubble';
+        bubble.textContent = message.text;
+        if (message.archiveMedia) renderArchiveMedia(bubble, message.archiveMedia);
+        const timestamp = document.createElement('time');
+        timestamp.dateTime = date.toISOString();
+        timestamp.textContent = `${time.label} ${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+        content.appendChild(bubble);
+        row.append(avatar, content);
+        item.append(row, timestamp);
+        fragment.appendChild(item);
+      }
+      messages.replaceChildren(fragment);
+      if (nearBottom) messages.scrollTop = messages.scrollHeight;
+    }
+    if (focus) document.getElementById('igt-unsend-detail-close').focus();
+  }
+
+  async function renderUnsendHistory() {
+    const history = document.getElementById('igt-unsend-history');
+    const drawer = document.getElementById('igt-v3-drawer-panel');
+    const version = ++archiveRenderVersion;
+    if (!history || !drawer?.classList.contains('igt-open')) {
+      closeUnsendDetail();
+      archiveParticipants.clear();
+      return;
+    }
+    const routeId = getArchiveThreadId();
+    const scope = getArchiveScope();
+    const status = document.getElementById('igt-unsend-status');
+    const list = document.getElementById('igt-unsend-list');
+    const clear = document.getElementById('igt-unsend-clear');
+    if (displayedArchiveAccountId !== scope.accountId) {
+      displayedArchiveAccountId = scope.accountId;
+      archiveParticipants.clear();
+      closeUnsendDetail();
+      list.replaceChildren();
+    }
+    clear.disabled = true;
+    if (!list.children.length) {
+      status.hidden = false;
+      status.textContent = 'Đang tải…';
+    }
+    const messages = await dbReadUnsentMessages(scope);
+    if (version !== archiveRenderVersion || routeId !== getArchiveThreadId() || scope.accountId !== getArchiveAccountId() ||
+        !drawer.classList.contains('igt-open')) return;
+    if (!messages) {
+      list.replaceChildren();
+      archiveParticipants.clear();
+      closeUnsendDetail();
+      status.hidden = false;
+      status.textContent = scope.accountId ? 'Không đọc được lịch sử.' : 'Đăng nhập Instagram để xem lịch sử.';
+      return;
+    }
+    messages.sort((a, b) => b.unsentAt - a.unsentAt);
+    status.textContent = messages.length ? `${messages.length} tin nhắn đã lưu.` : 'Không có tin nhắn nào được thu hồi';
+    status.hidden = messages.length > 0;
+    clear.disabled = messages.length === 0;
+    archiveParticipants = groupUnsendParticipants(messages);
+    const fragment = document.createDocumentFragment();
+    const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.participant : '';
+    for (const participant of archiveParticipants.values()) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'igt-unsend-person';
+      button.dataset.participant = participant.id;
+      button.setAttribute('aria-controls', 'igt-unsend-detail');
+      button.setAttribute('aria-expanded', String(participant.id === openArchiveParticipantId));
+      const name = document.createElement('strong');
+      name.textContent = participant.name;
+      const count = document.createElement('span');
+      count.className = 'igt-unsend-person-count';
+      count.textContent = participant.messages.length;
+      count.setAttribute('aria-hidden', 'true');
+      const arrow = document.createElement('span');
+      arrow.className = 'igt-unsend-person-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      button.setAttribute('aria-label', `${participant.name}, ${count.textContent} tin nhắn thu hồi`);
+      button.append(createUnsendAvatar(participant), name, count, arrow);
+      button.addEventListener('click', () => renderUnsendDetail(participant, true));
+      item.appendChild(button);
+      fragment.appendChild(item);
+    }
+    list.replaceChildren(fragment);
+    if (focusedId) getUnsendParticipantButton(focusedId)?.focus();
+    const selected = archiveParticipants.get(openArchiveParticipantId);
+    if (selected) renderUnsendDetail(selected);
+    else if (openArchiveParticipantId) closeUnsendDetail(document.getElementById('igt-unsend-detail').contains(document.activeElement));
+  }
+
+  async function clearUnsendCopies(button, participant = null) {
+    const scope = getArchiveScope();
+    if (!scope.accountId || scope.accountId !== displayedArchiveAccountId) return;
+    const prompt = participant
+      ? `Xóa tất cả bản sao tin nhắn thu hồi của ${participant.name} khỏi trình duyệt?`
+      : 'Xóa tất cả bản sao tin nhắn thu hồi khỏi trình duyệt?';
+    if (!confirm(prompt)) return;
+    const ids = participant ? new Set(participant.messages.map(message => message.id)) : null;
+    button.disabled = true;
+    const cleared = await dbClearUnsentMessages(scope, ids);
+    if (scope.accountId !== getArchiveAccountId()) return;
+    await renderUnsendHistory();
+    if (!cleared) {
+      const status = document.getElementById('igt-unsend-status');
+      status.hidden = false;
+      status.textContent = 'Không xóa được lịch sử.';
+    }
   }
 
   // MODAL XEM ẢNH/VIDEO TỰ HỦY (VIEW ONCE)
@@ -1174,21 +1660,6 @@
     }
     return { mediaUrl: '', mediaType: '' };
   }
-
-  // Bộ theo dõi trạng thái các tin nhắn đang hiển thị theo từng cuộc trò chuyện
-  const EXTENSION_BOOT_TIME = Date.now();
-  const threadInitialScanDone = new Set();
-  let lastChatScrollTime = 0;
-
-  // containerId -> Map(msgId -> msgData)
-  const trackedMessagesByContainer = new Map();
-  let currentActiveThreadId = '';
-
-  function monitorLiveChatMessages() {
-    // Deprecated / Cancelled
-  }
-
-  // Anti-Unsend task cancelled / deprecated
 
   // =========================================================================
   // --- 4.5. BỘ XEM & TẢI ẢNH ĐẠI DIỆN FULL HD 1080P & ẢNH BÌA HIGHLIGHT ---
@@ -2817,6 +3288,18 @@
                 </label>
               </div>
             </div>
+            <section id="igt-unsend-history" aria-labelledby="igt-unsend-heading">
+              <h3 id="igt-unsend-heading" tabindex="-1">Tin nhắn đã thu hồi</h3>
+              <label>
+                <input type="checkbox" id="igt-toggle-unsend-archive" ${v3Settings.unsendArchive ? 'checked' : ''} />
+                Lưu tin nhắn và phương tiện bị thu hồi
+              </label>
+              <p id="igt-unsend-status" role="status"></p>
+              <ul id="igt-unsend-list"></ul>
+              <div class="igt-unsend-actions">
+                <button type="button" class="igt-unsend-clear" id="igt-unsend-clear" disabled>Xóa tất cả</button>
+              </div>
+            </section>
           </div>
         </div>
 
@@ -2985,6 +3468,29 @@
     `;
 
     document.body.appendChild(drawer);
+    const unsendDetail = document.createElement('section');
+    unsendDetail.id = 'igt-unsend-detail';
+    unsendDetail.hidden = true;
+    unsendDetail.setAttribute('role', 'dialog');
+    unsendDetail.setAttribute('aria-labelledby', 'igt-unsend-detail-title');
+    unsendDetail.innerHTML = `
+      <header class="igt-unsend-detail-header">
+        <span id="igt-unsend-detail-avatar"></span>
+        <h2 id="igt-unsend-detail-title"></h2>
+        <button id="igt-unsend-detail-clear" class="igt-unsend-clear" type="button">Xóa tất cả</button>
+        <button id="igt-unsend-detail-close" type="button" aria-label="Đóng lịch sử tin nhắn">✕</button>
+      </header>
+      <ol id="igt-unsend-messages" tabindex="0" aria-label="Tin nhắn đã thu hồi"></ol>
+    `;
+    document.body.appendChild(unsendDetail);
+    const unsendPreview = document.createElement('dialog');
+    unsendPreview.id = 'igt-unsend-preview';
+    unsendPreview.setAttribute('aria-label', 'Ảnh đã thu hồi phóng to');
+    unsendPreview.innerHTML = `
+      <form method="dialog"><button type="submit" aria-label="Đóng ảnh phóng to" autofocus>✕</button></form>
+      <img alt="">
+    `;
+    document.body.appendChild(unsendPreview);
 
     // Lắng nghe các nút Toggle & Action
     setupDrawerEventListeners();
@@ -3020,6 +3526,31 @@
 
     const tDM = document.getElementById('igt-toggle-ghost-dm');
     if (tDM) tDM.addEventListener('change', (e) => saveSettings('ghostDM', e.target.checked));
+
+    const tUnsend = document.getElementById('igt-toggle-unsend-archive');
+    tUnsend.addEventListener('change', (e) => saveSettings('unsendArchive', e.target.checked));
+    document.getElementById('igt-unsend-detail-close').addEventListener('click', () => closeUnsendDetail(true));
+    const unsendPreview = document.getElementById('igt-unsend-preview');
+    unsendPreview.addEventListener('click', event => {
+      if (event.target === unsendPreview) unsendPreview.close();
+    });
+    unsendPreview.addEventListener('close', () => {
+      if (unsendPreview.open) return;
+      const image = unsendPreview.querySelector('img');
+      const src = image.getAttribute('src');
+      image.removeAttribute('src');
+      if (src) URL.revokeObjectURL(src);
+    });
+    document.getElementById('igt-unsend-detail').addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      closeUnsendDetail(true);
+    });
+    document.getElementById('igt-unsend-clear').addEventListener('click', event => clearUnsendCopies(event.currentTarget));
+    document.getElementById('igt-unsend-detail-clear').addEventListener('click', event => {
+      const participant = archiveParticipants.get(openArchiveParticipantId);
+      if (participant) clearUnsendCopies(event.currentTarget, participant);
+    });
 
     const tAd = document.getElementById('igt-toggle-adblock');
     if (tAd) tAd.addEventListener('change', (e) => saveSettings('adblock', e.target.checked));
@@ -4965,6 +5496,7 @@
       panel.classList.add('igt-open');
       backdrop.classList.add('igt-open');
       isDrawerOpen = true;
+      renderUnsendHistory();
       // renderWatchlistInDrawer(); // Tạm ẩn theo yêu cầu để tối ưu tải trang
     }
   }
@@ -4976,6 +5508,7 @@
       panel.classList.remove('igt-open');
       backdrop.classList.remove('igt-open');
       isDrawerOpen = false;
+      closeUnsendDetail();
 
       // Đóng luôn modal snapshot nếu đang mở
       const modal = document.getElementById('igt-v3-snap-modal');
@@ -5058,6 +5591,7 @@
 
       if (window.location.pathname !== lastKnownPath) {
         lastKnownPath = window.location.pathname;
+        renderUnsendHistory();
         if (window.location.pathname.startsWith('/stories/')) {
           const openAvatarModal = document.getElementById('igt-hd-avatar-modal');
           if (openAvatarModal) openAvatarModal.remove();
@@ -5092,6 +5626,7 @@
     // Lắng nghe chuyển trang SPA
     window.addEventListener('__IG_NAVIGATED__', () => {
       if (!isExtensionValid()) return;
+      renderUnsendHistory();
       if (window.location.pathname.startsWith('/stories/')) {
         const m = document.getElementById('igt-hd-avatar-modal');
         if (m) m.remove();

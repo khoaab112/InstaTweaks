@@ -30,6 +30,7 @@
     "https://*.instagram.com/*",
     "https://*.cdninstagram.com/*",
     "https://*.fbcdn.net/*",
+    "https://cdn.fbsbx.com/*",
     "https://fonts.gstatic.com/*",
     "https://*.gstatic.com/*",
     "https://itunes.apple.com/*",

@@ -3,8 +3,55 @@ chrome.runtime.onInstalled.addListener(() => {
   console.log('[InstaTweaks] Background Service Worker đã khởi chạy.');
 });
 
+async function fetchArchiveAudio(input, limit) {
+  if (typeof input !== 'string' || input.length > 4096 || !Number.isInteger(limit) || limit < 1 || limit > 12 * 1024 * 1024) return null;
+  const url = new URL(input);
+  if (url.origin !== 'https://cdn.fbsbx.com' || url.username || url.password ||
+      !/^\/v\/t59\.3654-21\/(?:[\w.%~-]+\/)*[\w.%~-]+\.mp4$/i.test(url.pathname) ||
+      !url.searchParams.get('oh') || !url.searchParams.get('oe')) return null;
+
+  const response = await fetch(url.href, { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(9500) });
+  const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (!response.ok || response.status === 206 || !['video/mp4', 'audio/mp4', 'audio/mpeg'].includes(mime) ||
+      Number(response.headers.get('content-length')) > limit || !response.body) {
+    await response.body?.cancel();
+    return null;
+  }
+
+  const reader = response.body.getReader();
+  const parts = [];
+  let bytes = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > limit) {
+        await reader.cancel();
+        return null;
+      }
+      // Tin nhắn nội bộ Chrome truyền JSON, nên mã hóa từng phần dữ liệu nhị phân.
+      for (let i = 0; i < value.length; i += 32768) {
+        parts.push(btoa(String.fromCharCode(...value.subarray(i, i + 32768))));
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return bytes ? { mime, parts } : null;
+}
+
 // Lắng nghe các yêu cầu tải file trực tiếp qua chrome.downloads API
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'fetch_archive_audio') {
+    if (sender.id !== chrome.runtime.id || sender.origin !== 'https://www.instagram.com' || !sender.tab) {
+      sendResponse(null);
+      return false;
+    }
+    fetchArchiveAudio(message.url, message.limit).then(sendResponse, () => sendResponse(null));
+    return true;
+  }
+
   if (message.action === 'download_file') {
     const { url, filename } = message;
     if (!url) {

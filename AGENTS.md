@@ -54,3 +54,11 @@ Khi thao tác với `scripts/studio_core.js` (Studio Pro):
 ## 🚨 ĐIỀU 5: NGUYÊN TẮC AN TOÀN HỆ THỐNG & NHÁNH
 1. Chỉ làm việc trên branch hiện tại, không tự ý switch branch hay push code lên remote repository nếu người dùng chưa yêu cầu.
 2. Tuân thủ triệt để Git Pre-commit hook: Nếu lệnh `node scripts/verify_codebase.js` trả về mã lỗi (`exit 1`), không được phép ép commit (`--no-verify`).
+
+## Nạp lại extension khi phát triển trên Windows
+
+Sau khi thay đổi mã extension và audit thành công, chạy `node scripts/reload_extension.js --daily --if-running` để nạp lại mã trong Chrome dùng hằng ngày qua CDP. Bỏ cờ `--daily` nếu đang dùng Chrome phát triển riêng. Dùng `--refresh-instagram` khi cần kiểm tra content script trên các tab Instagram. Xem README để thiết lập kết nối lần đầu.
+
+## Xác nhận trước khi dùng `computer-use`
+
+Ưu tiên PowerShell, Node.js và Chrome DevTools Protocol (CDP). Nếu cần dùng `computer-use`, hãy nêu thao tác dự kiến và chờ người dùng xác nhận rõ ràng trước khi gọi công cụ, kể cả khi chỉ cần quan sát giao diện. Chỉ thực hiện các thao tác trong phạm vi đã được xác nhận.

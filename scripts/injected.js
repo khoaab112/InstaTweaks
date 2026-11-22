@@ -104,7 +104,8 @@
     ghostDM: localStorage.getItem('__igt_ghost_dm__') !== 'false',
     adblock: localStorage.getItem('__igt_adblock__') !== 'false',
     videoSharpness: localStorage.getItem('__igt_video_sharpness__') !== 'false',
-        ghostViewOnce: localStorage.getItem('__igt_ghost_view_once__') !== 'false'
+    ghostViewOnce: localStorage.getItem('__igt_ghost_view_once__') !== 'false',
+    unsendArchive: localStorage.getItem('__igt_unsend_archive__') === 'true'
   };
 
   window.addEventListener('__IGT_SYNC_SETTINGS__', (e) => {
@@ -306,7 +307,7 @@
               depth--;
               if (depth === 0 && start !== -1) {
                 const sub = rawStr.substring(start, i + 1);
-                if (sub.includes('item_id') || sub.includes('deleted_item_id') || sub.includes('thread_id') || sub.includes('item_delete')) {
+                if (/item_id|thread_id|item_delete/.test(sub) || (igtV3Settings.unsendArchive && /"step"|\\"step\\"/.test(sub))) {
                   try {
                     const parsed = JSON.parse(sub);
                     jsonCandidates.push(parsed);
@@ -366,7 +367,6 @@
 
           const isVisual = rawStr.includes('"visual_media"') || rawStr.includes('"view_mode":"once"');
 
-          console.log('[InstaTweaks WS] Ghi nhận tin nhắn Direct mới qua WebSocket (Feed):', id, text || mediaType);
           window.dispatchEvent(new CustomEvent('__IGT_DM_ITEMS_STORE__', {
             detail: {
               items: [{
@@ -391,10 +391,16 @@
     }
 
     // Lắng nghe các gói tin nhắn realtime nhận về từ WebSocket (hỗ trợ cả chuỗi String và Binary ArrayBuffer/Blob của MQTT)
-    function inspectWsEventData(data) {
+    function inspectWsEventData(data, socketUrl) {
       if (!data) return;
+      const inspectSlide = (text) => {
+        if (igtV3Settings.unsendArchive && socketUrl?.split('?')[0] === 'wss://gateway.instagram.com/ws/lightspeed') {
+          inspectSlideRealtimeEnvelope(text);
+        }
+      };
       try {
         if (typeof data === 'string') {
+          inspectSlide(data);
           extractDmDirectlyFromWs(data);
           if (data.includes('"item_id"') || data.includes('"thread_id"') || data.includes('"item_unsend"') || data.includes('"item_delete"') || data.includes('"deleted_item_id"') || data.includes('"placeholder"')) {
             parseMetaResponseText(data);
@@ -402,6 +408,7 @@
         } else if (data instanceof ArrayBuffer) {
           const str = new TextDecoder('utf-8', { fatal: false }).decode(data);
           if (str) {
+            inspectSlide(str);
             extractDmDirectlyFromWs(str);
             if (str.includes('"item_id"') || str.includes('"thread_id"') || str.includes('"item_unsend"') || str.includes('"item_delete"') || str.includes('"deleted_item_id"') || str.includes('"placeholder"')) {
               parseMetaResponseText(str);
@@ -410,6 +417,7 @@
         } else if (typeof Blob !== 'undefined' && data instanceof Blob) {
           data.text().then(str => {
             if (str) {
+              inspectSlide(str);
               extractDmDirectlyFromWs(str);
               if (str.includes('"item_id"') || str.includes('"thread_id"') || str.includes('"item_unsend"') || str.includes('"item_delete"') || str.includes('"deleted_item_id"') || str.includes('"placeholder"')) {
                 parseMetaResponseText(str);
@@ -423,8 +431,9 @@
     const originalWsAddEventListener = WebSocket.prototype.addEventListener;
     WebSocket.prototype.addEventListener = function (type, listener, ...rest) {
       if (type === 'message' && typeof listener === 'function') {
+        const socketUrl = this.url;
         const wrapped = function (event) {
-          inspectWsEventData(event?.data);
+          inspectWsEventData(event?.data, socketUrl);
           return listener.apply(this, arguments);
         };
         return originalWsAddEventListener.apply(this, [type, wrapped, ...rest]);
@@ -459,7 +468,6 @@
           const icon = options?.icon || '';
           const tag = options?.tag || '';
           if (text) {
-            console.log('[InstaTweaks Notification Hook] Bắt được tin nhắn từ Web Notification:', sender, text);
             window.dispatchEvent(new CustomEvent('__IGT_DM_ITEMS_STORE__', {
               detail: {
                 items: [{
@@ -491,8 +499,9 @@
     Object.defineProperty(WebSocket.prototype, 'onmessage', {
       set(fn) {
         if (typeof fn === 'function') {
+          const socketUrl = this.url;
           const wrapped = function (event) {
-            inspectWsEventData(event?.data);
+            inspectWsEventData(event?.data, socketUrl);
             return fn.apply(this, arguments);
           };
           this._igt_wrapped_onmessage = wrapped;
@@ -1389,11 +1398,166 @@
   // --- INSTATWEAKS v3.5: PHÂN TÍCH & BẮT TRỌN TIN NHẮN DIRECT (ANTI-UNSEND & VIEW ONCE) ---
   const IGT_SESSION_START_TIME = Date.now();
   const fiberInitialThreadScanned = new Set();
+
+  function getActiveSlideThreadFbid(routeThreadId) {
+    const composers = document.querySelectorAll('main [contenteditable="true"][role="textbox"], [role="main"] [contenteditable="true"][role="textbox"]');
+    for (const composer of composers) {
+      const fiberKey = Object.keys(composer).find(key => key.startsWith('__reactFiber$'));
+      let fiber = composer[fiberKey];
+      let composerRouteKey;
+      let relayThreadId;
+      for (let depth = 0; fiber && depth < 65; depth++, fiber = fiber.return) {
+        const props = fiber.memoizedProps;
+        composerRouteKey ??= props?.threadKey;
+        const refId = props?.viewerThreadRef?.__id;
+        if (typeof refId === 'string') relayThreadId ??= refId.match(/^XFBIGDirectViewerThread:(\d+)$/)?.[1];
+        if (composerRouteKey != null && relayThreadId) break;
+      }
+      // Kiểm tra cả route để không dùng composer cũ khi Instagram đang chuyển chat.
+      if (String(composerRouteKey) === routeThreadId && relayThreadId) return relayThreadId;
+    }
+    return '';
+  }
+
+  window.addEventListener('__IGT_DM_ARCHIVE_THREAD_REQUEST__', () => {
+    const routeThreadId = location.pathname.match(/^\/direct\/t\/(\d+)\/?$/)?.[1];
+    const fbid = routeThreadId && getActiveSlideThreadFbid(routeThreadId);
+    if (fbid) window.dispatchEvent(new CustomEvent('__IGT_DM_ARCHIVE_THREAD__', { detail: { routeThreadId, fbid } }));
+  });
+
+  function readSlideDeltaBatch(decoded) {
+    // Lightspeed bọc mảng GraphQL JSON trong dữ liệu nhị phân Base64.
+    const start = decoded.indexOf('[{"data":');
+    if (start < 0) return [];
+    let depth = 0;
+    let insideString = false;
+    for (let i = start; i < decoded.length; i++) {
+      const char = decoded[i];
+      if (insideString && char === '\\') i++;
+      else if (char === '"') insideString = !insideString;
+      else if (!insideString) {
+        if (char === '[') depth++;
+        else if (char === ']' && --depth === 0) return JSON.parse(decoded.slice(start, i + 1));
+      }
+    }
+    return [];
+  }
+
+  function getSlideArchiveMedia(message) {
+    const content = message.content;
+    if (!content) return null;
+    switch (content.__typename) {
+      case 'SlideMessageImageContent':
+        if (message.content_type !== 'IMAGES' || !Array.isArray(content.attachments)) return null;
+        return { kind: 'image', assets: content.attachments.slice(0, 4).map(attachment => ({
+          type: 'image', url: attachment?.attachment_cdn_url || attachment?.preview_cdn_url
+        })) };
+      case 'SlideMessageVideosContent':
+        if (message.content_type !== 'VIDEOS' || !Array.isArray(content.videos)) return null;
+        return { kind: 'video', assets: content.videos.slice(0, 4).map(video => ({
+          type: 'video', url: video?.attachment_cdn_url
+        })) };
+      case 'SlideMessageStoreStickerContent':
+      case 'SlideMessageAvatarStickerXMAContent':
+        return {
+          kind: content.__typename === 'SlideMessageStoreStickerContent' ? 'sticker' : 'avatar',
+          title: content.alt_text,
+          assets: [{ type: 'image', url: content.preview_url }]
+        };
+      case 'SlideMessageAnimatedMediaContent':
+        if (!Array.isArray(content.animated_media)) return null;
+        return { kind: 'gif', assets: content.animated_media.slice(0, 4).map(animation => {
+          const image = animation?.attachment_webp_url || animation?.preview_cdn_url;
+          return image ? { type: 'image', url: image } : { type: 'video', url: animation?.attachment_mp4_url };
+        }) };
+      case 'SlideMessageMusicStickerXMAContent':
+        return {
+          kind: 'music', title: content.audio_track?.title, artist: content.audio_track?.display_artist,
+          assets: [
+            { type: 'image', url: content.preview_url },
+            { type: 'audio', url: content.audio_track?.web_30s_preview_download_url }
+          ]
+        };
+      case 'SlideMessageAudiosContent':
+        if (message.content_type !== 'AUDIOS' || !Array.isArray(content.audio_attachments)) return null;
+        return { kind: 'audio', assets: content.audio_attachments.slice(0, 4).map(audio => ({
+          type: 'audio', url: audio?.attachment_cdn_url
+        })) };
+      default:
+        return null;
+    }
+  }
+
+  function inspectSlideRealtimeEnvelope(frame) {
+    if (frame.length > 2000000) return;
+    const start = frame.indexOf('{"request_id":');
+    if (start < 0) return;
+    try {
+      const { payload } = JSON.parse(frame.slice(start, frame.lastIndexOf('}') + 1));
+      if (typeof payload !== 'string') return;
+      const decoded = new TextDecoder().decode(Uint8Array.from(atob(payload), byte => byte.charCodeAt(0)));
+      const batch = readSlideDeltaBatch(decoded);
+      for (const entry of batch) {
+        const deltas = entry?.data?.slide_delta_processor;
+        if (!Array.isArray(deltas)) continue;
+        for (const delta of deltas) {
+          if (typeof delta?.thread_fbid !== 'string' || !/^\d+$/.test(delta.thread_fbid)) continue;
+          const threadId = `slide:${delta.thread_fbid}`;
+          if (delta.__typename === 'SlideUQPPDeleteMessage') {
+            publishDmArchiveUpdate(threadId, delta.message_id, '', true);
+          } else if (delta.__typename === 'SlideUQPPNewMessage' && delta.message) {
+            const message = delta.message;
+            if (message.thread_fbid && message.thread_fbid !== delta.thread_fbid) continue;
+            const text = message.content_type === 'TEXT' ? message.text_body : '';
+            const media = message.content_type === 'TEXT' ? null : getSlideArchiveMedia(message);
+            publishDmArchiveUpdate(threadId, message.message_id, text, false, message.sender?.name, media, {
+              id: message.sender_fbid || message.sender?.id,
+              avatar: message.sender?.user_dict?.profile_pic_url || message.sender?.profile_pic_url
+            }, message.timestamp_ms);
+          }
+        }
+      }
+    } catch (_) { /* Frame không chứa delta tin nhắn được hỗ trợ. */ }
+  }
+
+  function publishDmArchiveUpdate(threadId, itemId, text, isUnsent, sender = '', media = null, profile = null, sentAt = null) {
+    if (typeof itemId === 'number' && !Number.isSafeInteger(itemId)) return;
+    if (!/^[\w.$:-]{1,200}$/.test(String(itemId ?? ''))) return;
+    if (!isUnsent && !media && (typeof text !== 'string' || !text.trim() || text.length > 10000)) return;
+    const date = Array.isArray(sentAt) && sentAt[0] === 19 ? sentAt[1] : sentAt;
+    const digits = typeof date === 'string' || typeof date === 'number' ? String(date) : '';
+    const time = /^(?:\d{10}|\d{13}|\d{16})$/.test(digits) ? Number(digits.slice(0, 13).padEnd(13, '0')) : null;
+    window.dispatchEvent(new CustomEvent('__IGT_DM_ARCHIVE_UPDATE__', {
+      detail: { threadId, id: String(itemId), text: isUnsent ? '' : text, isUnsent, sender, media, profile, sentAt: time }
+    }));
+  }
+
+  function inspectLightspeedDmStep(step, activeThreadId, depth = 0) {
+    if (!Array.isArray(step) || depth > 20) return;
+    // Lightspeed opcodes: 1 = block, 3 = store, 5 = procedure call, 19 = int64 string.
+    const [opcode, procedure, ...args] = step;
+    if (opcode === 1) {
+      for (let i = 1; i < step.length; i++) inspectLightspeedDmStep(step[i], activeThreadId, depth + 1);
+    } else if (opcode === 3) {
+      inspectLightspeedDmStep(step[2], activeThreadId, depth + 1);
+    } else if (opcode === 5 && ['insertMessage', 'upsertMessage', 'deleteThenInsertMessage'].includes(procedure)) {
+      const thread = args[3];
+      const threadId = Array.isArray(thread) && thread[0] === 19 ? thread[1] : thread;
+      if ((typeof threadId !== 'number' || Number.isSafeInteger(threadId)) && String(threadId) === activeThreadId &&
+          (args[17] === true || (args[17] === false && args[12] === false && typeof args[0] === 'string'))) {
+        publishDmArchiveUpdate(activeThreadId, args[8], args[0], args[17], '', null, null, args[5]);
+      }
+    }
+  }
+
   function extractDirectMessagesFromPayload(json) {
     if (!json || typeof json !== 'object') return;
     try {
       const parsedItems = [];
       const visited = new WeakSet();
+      const archiveThreadId = igtV3Settings.unsendArchive
+        ? location.pathname.match(/^\/direct\/t\/(\d+)\/?$/)?.[1]
+        : null;
 
       function parseSingleDmItem(item, threadId = '') {
         const id = String(item.item_id || item.id || item.message_id || item.mid || '');
@@ -1496,7 +1660,21 @@
 
         let tid = currentThreadId;
         if (obj.thread_id || obj.thread_v2_id || obj.threadId || obj.thread_fbid) {
-          tid = String(obj.thread_id || obj.thread_v2_id || obj.threadId || obj.thread_fbid);
+          tid = obj.thread_id || obj.thread_v2_id || obj.threadId || obj.thread_fbid;
+        }
+
+        if (archiveThreadId) {
+          const itemId = obj.item_id ?? obj.message_id;
+          const explicitlyUnsent = obj.is_unsent === true || obj.action === 'unsend' || obj.action === 'item_unsend';
+          if ((typeof tid !== 'number' || Number.isSafeInteger(tid)) && String(tid) === archiveThreadId &&
+              itemId != null && (explicitlyUnsent || obj.item_type === 'text' || obj.content_type === 'TEXT')) {
+            publishDmArchiveUpdate(archiveThreadId, itemId, obj.text ?? obj.text_body, explicitlyUnsent,
+              '', null, null, obj.timestamp_ms ?? obj.timestamp);
+          }
+          if (Array.isArray(obj.step)) inspectLightspeedDmStep(obj.step, archiveThreadId);
+          if (typeof obj.payload === 'string' && obj.payload.length < 1500000 && obj.payload.includes('"step"')) {
+            try { inspectLightspeedDmStep(JSON.parse(obj.payload).step, archiveThreadId); } catch (_) {}
+          }
         }
 
         // Bắt sự kiện thu hồi (unsend / delete event)
@@ -1504,7 +1682,7 @@
           const delId = String(obj.deleted_item_id || obj.deleted_message_ids || obj.deleted_item_ids || obj.item_id || obj.id || '');
           if (delId) {
             window.dispatchEvent(new CustomEvent('__IGT_DM_UNSEND_EVENT__', {
-              detail: { id: delId, threadId: tid, timestamp: Date.now() }
+              detail: { id: delId, threadId: String(tid), timestamp: Date.now() }
             }));
           }
         }

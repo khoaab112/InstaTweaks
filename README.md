@@ -41,3 +41,30 @@ Extension dành cho trình duyệt Chromium (Chrome, Edge, Brave, Cốc Cốc...
 3. Bật **Chế độ dành cho nhà phát triển (Developer mode)** ở góc phải trên.
 4. Bấm **Tải tiện ích đã giải nén (Load unpacked)** và chọn thư mục `InstaTweaks`.
 5. Truy cập `https://www.instagram.com` để trải nghiệm.
+
+### Nạp lại extension qua PowerShell trên Windows
+
+Chạy ở thư mục gốc dự án với Google Chrome và Node.js 22 trở lên.
+
+#### Chrome dùng hằng ngày
+
+1. Trên Chrome 144 trở lên, mở `chrome://inspect/#remote-debugging` trong cửa sổ đang dùng và bật **Enable remote debugging**.
+2. Trong hồ sơ đó, bảo đảm InstaTweaks đã được **Load unpacked** từ thư mục gốc dự án tại `chrome://extensions/`.
+3. Chạy lệnh dưới đây và chọn **Allow** nếu Chrome hỏi xác nhận kết nối.
+
+```powershell
+node scripts/reload_extension.js --daily --refresh-instagram
+```
+
+`--daily` kết nối với Chrome đang chạy qua thư mục dữ liệu mặc định của Chrome trên Windows. Phiên đăng nhập hiện tại được giữ nguyên. Thêm `--if-running` để lệnh bỏ qua khi Chrome chưa cung cấp điểm kết nối CDP. Quyền xác nhận kết nối do Chrome quản lý. Xem [hướng dẫn kết nối của Chrome](https://developer.chrome.com/docs/devtools/agents/use-cases/auto-connect).
+
+#### Chrome phát triển riêng
+
+```powershell
+node scripts/reload_extension.js
+```
+
+Lần đầu, lệnh mở một profile Chrome phát triển riêng. Trên trang **Extensions** vừa mở, bật **Developer mode**, chọn **Load unpacked**, rồi chọn thư mục gốc InstaTweaks. Chạy lại lệnh để nạp lại extension. Các lần sau, lệnh tự nhận diện extension theo thư mục nguồn và nạp lại qua Chrome DevTools Protocol.
+
+- Dùng `--if-running` để bỏ qua khi Chrome phát triển đang đóng.
+- Cả hai chế độ đều hỗ trợ `--refresh-instagram` để tải lại các tab `www.instagram.com` trong hồ sơ vừa nạp tiện ích và chạy content script mới.

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>InstaTweaks — Kiểm thử tin nhắn thu hồi</title>
+<link rel="stylesheet" href="/styles/v3_sidebar.css">
+<body>
+  <main><div id="fixture-composer" role="textbox" contenteditable="true"></div></main>
+  <pre id="results" role="status">Đang chạy kiểm thử…</pre>
+  <script>
+    const primaryThread = '17842002435206612';
+    const anotherThread = '17842002435206613';
+    const slideThread = '17854843725206612';
+    const reloadPhase = new URLSearchParams(location.search).has('reload');
+    history.replaceState(null, '', `/direct/t/${primaryThread}/`);
+    document.cookie = 'ds_user_id=100200300; path=/';
+    let archiveWorkerListener;
+    const fixtureOrigin = 'https://www.instagram.com';
+    Object.assign(window.chrome ??= {}, {
+      runtime: {
+        id: 'instatweaks-browser-test',
+        getURL: path => `/${path}`,
+        onInstalled: { addListener() {} },
+        onMessage: { addListener(listener) { archiveWorkerListener = listener; } },
+        sendMessage(message) { return sendToFixtureWorker(message, fixtureOrigin); }
+      },
+      storage: { local: { set: async () => {} } }
+    });
+    function sendToFixtureWorker(message, origin) {
+      return new Promise(resolve => archiveWorkerListener(message, { id: chrome.runtime.id, origin, tab: { id: 1 } }, resolve));
+    }
+    window.WebSocket = class extends EventTarget {
+      url = 'wss://gateway.instagram.com/ws/lightspeed';
+      send() {}
+    };
+    const archiveFetches = [];
+    const originalTestFetch = window.fetch.bind(window);
+    window.fetch = async (url, init) => {
+      if (typeof url !== 'string' || !/media-fixture\.fbcdn\.net|archive-fixture\.invalid|cdn\.fbsbx\.com/.test(url)) {
+        return originalTestFetch(url, init);
+      }
+      archiveFetches.push(url);
+      const filename = new URL(url).pathname;
+      if (filename === '/oversized') {
+        return new Response(new Uint8Array(1024), { headers: { 'Content-Type': 'image/png', 'Content-Length': '13000000' } });
+      }
+      if (filename.endsWith('.svg')) return new Response('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } });
+      const mp4 = filename.endsWith('.mp4');
+      const bytes = mp4 ? new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]) :
+        Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU6sAAAAASUVORK5CYII='), ch => ch.charCodeAt(0));
+      return new Response(bytes, { headers: { 'Content-Type': mp4 ? 'video/mp4' : 'image/png' } });
+    };
+    document.getElementById('fixture-composer').__reactFiber$fixture = {
+      memoizedProps: { viewerThreadRef: { __id: `XFBIGDirectViewerThread:${slideThread}` } },
+      return: { memoizedProps: { threadKey: primaryThread } }
+    };
+    window.confirm = () => true;
+  </script>
+  <script src="/scripts/background.js"></script>
+  <script src="/scripts/injected.js"></script>
+  <script src="/scripts/v3_core.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', async () => {
+      const results = document.querySelector('#results');
+      const output = reloadPhase ? JSON.parse(sessionStorage.getItem('unsend-test-results')) : [];
+      const socket = new WebSocket();
+      socket.addEventListener('message', () => {});
+      const send = payload => socket.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(payload) }));
+      const list = document.querySelector('#igt-unsend-list');
+      const toggle = document.querySelector('#igt-toggle-unsend-archive');
+      const clearButton = document.querySelector('#igt-unsend-clear');
+      const status = document.querySelector('#igt-unsend-status');
+      const detail = document.querySelector('#igt-unsend-detail');
+      const bubbles = () => [...detail.querySelectorAll('.igt-unsend-bubble')];
+      const cards = () => [...list.querySelectorAll('.igt-unsend-person')];
+      const stored = () => {
+        const previous = list.querySelector('[aria-expanded="true"]');
+        const text = cards().flatMap(card => {
+          card.click();
+          return bubbles().map(item => item.textContent);
+        });
+        previous?.click();
+        return text;
+      };
+      const findMedia = selector => {
+        for (const card of cards()) {
+          card.click();
+          const player = detail.querySelector(selector);
+          if (player) return player;
+        }
+        return null;
+      };
+      const sendText = (item_id, text, thread_id = primaryThread) => send({ thread_id, item_id, item_type: 'text', text });
+      const unsend = (item_id, thread_id = primaryThread) => send({ thread_id, item_id, is_unsent: true });
+
+      function check(condition, label) {
+        if (!condition) throw new Error(label);
+        output.push(`PASS ${label}`);
+      }
+
+      async function waitFor(condition, label) {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          if (condition()) return;
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        throw new Error(label);
+      }
+
+      function sendLightspeed(operation, id, text, isUnsent) {
+        const args = Array(19).fill(null);
+        args[0] = text;
+        args[3] = [19, primaryThread];
+        args[8] = id;
+        args[12] = false;
+        args[17] = isUnsent;
+        const envelope = JSON.stringify({ payload: JSON.stringify({ step: [1, [5, operation, ...args]] }) });
+        const data = new TextEncoder().encode(`\u0000${envelope}`).buffer;
+        socket.dispatchEvent(new MessageEvent('message', { data }));
+      }
+
+      function sendSlideDelta(delta) {
+        const json = JSON.stringify([{ data: { slide_delta_processor: [delta] } }]);
+        const decoded = `\u0008\u0001${json}\u0000{"cursor":"fixture"}`;
+        const payload = btoa(Array.from(new TextEncoder().encode(decoded), byte => String.fromCharCode(byte)).join(''));
+        const frame = new TextEncoder().encode(`\u0000${JSON.stringify({ request_id: 0, payload })}`).buffer;
+        socket.onmessage = () => {};
+        const detached = socket.onmessage;
+        detached(new MessageEvent('message', { data: frame }));
+      }
+
+      function sendMedia(id, content_type, __typename, content) {
+        const message = {
+          message_id: id, content_type, content: { ...content, __typename }, sender_fbid: '200300400', sender: { name: 'Thảo' }
+        };
+        sendSlideDelta({ __typename: 'SlideUQPPNewMessage', thread_fbid: slideThread, message });
+      }
+
+      function recallMedia(id) {
+        sendSlideDelta({ __typename: 'SlideUQPPDeleteMessage', thread_fbid: slideThread, message_id: id });
+      }
+
+      try {
+        document.querySelector('#igt-v3-sidebar-nav-btn').click();
+        check(document.querySelector('#igt-v3-drawer-panel').classList.contains('igt-open'), 'Mở lịch sử từ ngăn InstaTweaks');
+        const heading = document.getElementById('igt-unsend-heading');
+        check(heading.getBoundingClientRect().height > 0 && !heading.closest('details'), 'Lịch sử hiện ngay khi mở InstaTweaks');
+        await waitFor(() => /Không có|đã lưu/.test(status.textContent), 'Mở được lịch sử');
+        if (reloadPhase) {
+          check(toggle.checked && stored().length === 11, 'Cài đặt và bản sao tồn tại sau khi tải lại');
+          const image = findMedia('img.igt-unsend-media');
+          const savedImage = await fetch(image.src).then(response => response.blob());
+          check(savedImage.type === 'image/png' && savedImage.size > 0 && archiveFetches.length === 0 && !!detail.querySelector('audio'),
+            'Tải lại vẫn đọc được Blob ảnh và có nút nghe thử, không tải lại từ CDN');
+          const voice = detail.querySelector('audio[aria-label="Tệp âm thanh"]');
+          const savedVoice = voice && await fetch(voice.src).then(response => response.blob());
+          check(savedVoice?.type === 'video/mp4' && savedVoice.size === 8 && archiveFetches.length === 0,
+            'Tệp âm thanh tồn tại dưới dạng Blob cục bộ sau khi tải lại');
+          const preview = document.getElementById('igt-unsend-preview');
+          const zoom = image.closest('button');
+          zoom.focus();
+          zoom.click();
+          const previewImage = preview.querySelector('img');
+          check(preview.matches(':modal') && previewImage.src.startsWith('blob:') &&
+            previewImage.getBoundingClientRect().width > image.getBoundingClientRect().width,
+            'Ảnh mở trong hộp phóng to và dùng bản sao cục bộ');
+          preview.querySelector('button').click();
+          await waitFor(() => !preview.open && !previewImage.hasAttribute('src'), 'Đóng ảnh và giải phóng URL phóng to');
+          check(document.activeElement === zoom, 'Đóng ảnh trả focus về đúng ảnh');
+
+          const removed = bubbles().length;
+          const selected = list.querySelector('[aria-expanded="true"]').dataset.participant;
+          document.getElementById('igt-unsend-detail-clear').click();
+          await waitFor(() => detail.hidden && !cards().some(card => card.dataset.participant === selected), 'Xóa bản sao của người đang xem');
+          check(stored().length === 11 - removed && !clearButton.disabled, 'Xóa ở tiêu đề giữ bản sao của người khác');
+          clearButton.click();
+          await waitFor(() => /Không có/.test(status.textContent), 'Xóa được bản sao');
+          check(stored().length === 0 && detail.hidden, 'Xóa bản sao qua giao diện và đóng ngăn chat');
+          const stillAccessible = await fetch(image.src).then(() => true, () => false);
+          check(!stillAccessible, 'Thu hồi URL cục bộ sau khi xóa');
+          toggle.click();
+          sessionStorage.removeItem('unsend-test-results');
+          results.textContent = output.join('\n');
+          results.dataset.result = 'pass';
+          return;
+        }
+
+        if (!clearButton.disabled) {
+          clearButton.click();
+          await waitFor(() => /Không có/.test(status.textContent), 'Dọn dữ liệu từ lần kiểm thử trước');
+        }
+        check(status.textContent === 'Không có tin nhắn nào được thu hồi' && clearButton.textContent === 'Xóa tất cả' && clearButton.disabled,
+          'Trạng thái trống và nút Xóa tất cả');
+        check(heading.textContent === 'Tin nhắn đã thu hồi' &&
+          !document.getElementById('igt-unsend-current-chat'), 'Bỏ nhãn thử nghiệm và bộ lọc chat hiện tại');
+        if (toggle.checked) toggle.click();
+        sendText('disabled', 'Ignored');
+        toggle.click();
+        unsend('disabled');
+        sendText('wrong-thread', 'Wrong thread');
+        unsend('wrong-thread', anotherThread);
+        sendText('generic-delete', 'Generic deletion');
+        send({ thread_id: primaryThread, item_id: 'generic-delete', action: 'delete' });
+        unsend('never-seen');
+        sendText('navigation', 'Cleared on navigation');
+        history.replaceState(null, '', `/direct/t/${anotherThread}/`);
+        window.dispatchEvent(new Event('__IG_NAVIGATED__'));
+        unsend('navigation');
+        history.replaceState(null, '', `/direct/t/${primaryThread}/`);
+        window.dispatchEvent(new Event('__IG_NAVIGATED__'));
+
+        sendText('first', '<b>Văn bản thử nghiệm</b>\ndòng 2');
+        unsend('first');
+        unsend('first');
+        await waitFor(() => /1 tin nhắn đã lưu/.test(status.textContent), 'Lưu một bản sao khi có tín hiệu thu hồi khớp');
+        check(stored()[0] === '<b>Văn bản thử nghiệm</b>\ndòng 2' && !detail.querySelector('b'), 'Hiển thị văn bản nguyên dạng, kể cả ký tự HTML');
+        check(detail.querySelector('time').textContent.startsWith('Ghi nhận lúc'), 'Tin cũ ghi rõ thời điểm ghi nhận');
+        check(stored().length === 1, 'Bỏ qua tin ghi khi tắt, ID lạ, sai chat, xóa chung, chuyển chat và sự kiện trùng');
+
+        sendLightspeed('insertMessage', 'mid.$example', 'Tin nhắn Lightspeed', false);
+        sendLightspeed('upsertMessage', 'mid.$example', '', true);
+        await waitFor(() => /2 tin nhắn đã lưu/.test(status.textContent), 'Đọc cập nhật Lightspeed');
+        check(stored().includes('Tin nhắn Lightspeed'), 'Đọc khung nhị phân Lightspeed và giữ nguyên ID chat 64-bit');
+
+        const slideMessage = {
+          message_id: 'mid.$slide', content_type: 'TEXT', text_body: 'Thu hồi [tiếng Việt] "đúng chat"',
+          sender_fbid: '200300400', sender: { name: 'Thảo' }, timestamp_ms: String(Date.UTC(2024, 4, 25, 10, 15))
+        };
+        sendSlideDelta({ __typename: 'SlideUQPPNewMessage', thread_fbid: slideThread, message: slideMessage });
+        sendSlideDelta({ __typename: 'SlideUQPPDeleteMessage', thread_fbid: anotherThread, message_id: slideMessage.message_id });
+        check(stored().length === 2, 'Bỏ qua delta thu hồi từ thread fbid khác');
+        sendSlideDelta({ __typename: 'SlideUQPPDeleteMessage', thread_fbid: slideThread, message_id: slideMessage.message_id });
+        await waitFor(() => /3 tin nhắn đã lưu/.test(status.textContent), 'Ghép delta Slide đã gửi và thu hồi');
+        check(stored().includes(slideMessage.text_body), 'Đọc Base64 thực tế với ID route khác thread fbid và callback rời socket');
+        document.getElementById('igt-unsend-detail-close').click();
+        const thao = cards().find(card => card.querySelector('strong').textContent === 'Thảo');
+        check(detail.hidden && thao.querySelector('.igt-unsend-person-count').textContent === '1' &&
+          !!thao.querySelector('.igt-unsend-person-arrow') && thao.getAttribute('aria-label') === 'Thảo, 1 tin nhắn thu hồi' &&
+          !thao.textContent.includes(slideMessage.text_body), 'Card có avatar, tên, số tin trong vòng tròn và mũi tên mở lịch sử');
+        thao.click();
+        check(document.getElementById('igt-unsend-detail-title').textContent === 'Tin nhắn thu hồi của Thảo' && bubbles().length === 1,
+          'Ngăn chat hiển thị tiêu đề và đúng tin của người được chọn');
+        const timestamp = detail.querySelector('time');
+        check(timestamp.textContent.startsWith('Gửi lúc') && timestamp.dateTime === '2024-05-25T10:15:00.000Z',
+          'Hiển thị thời điểm gửi gốc của từng tin');
+        document.getElementById('igt-unsend-detail-close').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        check(detail.hidden && document.activeElement === thao, 'Escape đóng ngăn chat và trả focus về card');
+        history.replaceState(null, '', `/direct/t/${anotherThread}/`);
+        window.dispatchEvent(new Event('__IG_NAVIGATED__'));
+        await waitFor(() => stored().includes(slideMessage.text_body), 'Mặc định thấy tin thu hồi khi đang ở chat khác');
+        check(stored().length === 3, 'Lịch sử mặc định hiển thị tất cả cuộc trò chuyện');
+        const otherPages = [`/direct/t/${anotherThread}/`, '/', '/reels/'];
+        for (const [index, route] of otherPages.entries()) {
+          history.replaceState(null, '', route);
+          window.dispatchEvent(new Event('__IG_NAVIGATED__'));
+          const text = `Thu hồi ngoài chat ${index}`;
+          const message = { message_id: `mid.$off-chat-${index}`, content_type: 'TEXT', text_body: text };
+          sendSlideDelta({ __typename: 'SlideUQPPNewMessage', thread_fbid: slideThread, message });
+          sendSlideDelta({ __typename: 'SlideUQPPDeleteMessage', thread_fbid: slideThread, message_id: message.message_id });
+          await waitFor(() => stored().includes(text), `Lưu được tin khi đang ở ${route}`);
+          check(stored().filter(entry => entry === text).length === 1, `Lưu đúng một bản khi đang ở ${route}`);
+        }
+
+        const cdn = 'https://media-fixture.fbcdn.net';
+        sendMedia('mid.$photo', 'IMAGES', 'SlideMessageImageContent', { attachments: [{ attachment_cdn_url: `${cdn}/photo.png` }] });
+        recallMedia('mid.$photo');
+        recallMedia('mid.$photo');
+        await waitFor(() => !!findMedia('img.igt-unsend-media'), 'Lưu ảnh khi thu hồi đến trong lúc đang tải tệp');
+        check(detail.querySelector('img.igt-unsend-media').src.startsWith('blob:') && stored().length === 7,
+          'Hiển thị bản sao ảnh cục bộ một lần từ Reels');
+
+        sendMedia('mid.$music', 'MUSIC_STICKER_XMA', 'SlideMessageMusicStickerXMAContent', {
+          preview_url: `${cdn}/cover.png`,
+          audio_track: { title: 'Bài hát thử', display_artist: 'Nghệ sĩ thử', web_30s_preview_download_url: `${cdn}/preview.mp4` }
+        });
+        recallMedia('mid.$music');
+        await waitFor(() => !!findMedia('audio.igt-unsend-media'), 'Hiển thị nút phát đoạn nghe thử');
+        check(stored().some(text => text.includes('Bài hát thử · Nghệ sĩ thử')), 'Lưu thông tin bài hát');
+
+        sendMedia('mid.$too-large', 'IMAGES', 'SlideMessageImageContent', { attachments: [{ attachment_cdn_url: `${cdn}/oversized` }] });
+        recallMedia('mid.$too-large');
+        sendMedia('mid.$blocked', 'IMAGES', 'SlideMessageImageContent', { attachments: [
+          { attachment_cdn_url: 'https://archive-fixture.invalid/untrusted.png' }, { attachment_cdn_url: `${cdn}/active.svg` }
+        ] });
+        recallMedia('mid.$blocked');
+        await waitFor(() => /10 tin nhắn đã lưu/.test(status.textContent), 'Lưu mô tả khi thiếu dữ liệu ảnh');
+        check(stored().filter(text => text.includes('Chưa lưu được dữ liệu đính kèm.')).length === 2 &&
+          !archiveFetches.some(url => url.includes('archive-fixture.invalid')), 'Bỏ qua nguồn ngoài, SVG và nội dung vượt giới hạn');
+
+        const audioUrl = 'https://cdn.fbsbx.com/v/t59.3654-21/fixture/tone.mp4?oh=fixture&oe=fixture';
+        const request = { action: 'fetch_archive_audio', url: audioUrl, limit: 1024 };
+        const beforeWorkerChecks = archiveFetches.length;
+        const rejected = await Promise.all([
+          sendToFixtureWorker(request, 'https://archive-fixture.invalid'),
+          sendToFixtureWorker({ ...request, url: 'https://cdn.fbsbx.com/other.mp4?oh=fixture&oe=fixture' }, fixtureOrigin),
+          sendToFixtureWorker({ ...request, limit: 13 * 1024 * 1024 }, fixtureOrigin)
+        ]);
+        check(rejected.every(result => result === null) && archiveFetches.length === beforeWorkerChecks,
+          'Worker từ chối yêu cầu sai nguồn, sai đường dẫn hoặc vượt giới hạn');
+        sendMedia('mid.$voice', 'AUDIOS', 'SlideMessageAudiosContent', { audio_attachments: [{ attachment_cdn_url: audioUrl }] });
+        recallMedia('mid.$voice');
+        await waitFor(() => !!findMedia('audio[aria-label="Tệp âm thanh"]'), 'Worker tải và lưu được tệp âm thanh đã thu hồi');
+        check(archiveFetches.filter(url => url === audioUrl).length === 1, 'Tệp âm thanh chỉ tải qua worker một lần');
+
+        sendMedia('mid.$file', 'FILES', 'SlideMessageFilesContent', {});
+        recallMedia('mid.$file');
+        sendMedia('mid.$unrecalled', 'IMAGES', 'SlideMessageImageContent', { attachments: [{ attachment_cdn_url: `${cdn}/unrecalled.png` }] });
+        document.cookie = 'ds_user_id=300200100; path=/';
+        window.dispatchEvent(new Event('__IG_NAVIGATED__'));
+        await waitFor(() => /Không có/.test(status.textContent), 'Đổi tài khoản ẩn dữ liệu lịch sử');
+        check(stored().length === 0, 'Mỗi tài khoản có lịch sử riêng');
+        sessionStorage.setItem('unsend-test-results', JSON.stringify(output));
+        location.replace('/tests/test_unsend.html?reload');
+      } catch (error) {
+        results.textContent = [...output, `FAIL ${error.message}`].join('\n');
+        results.dataset.result = 'fail';
+      }
+    });
+  </script>
+</body>
+</html>
