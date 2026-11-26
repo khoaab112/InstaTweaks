@@ -1138,7 +1138,7 @@
       return;
     }
     messages.sort((a, b) => b.unsentAt - a.unsentAt);
-    status.textContent = messages.length ? `${messages.length} tin nhắn đã lưu.` : 'Không có tin nhắn nào được thu hồi';
+    status.textContent = messages.length ? `${messages.length} tin nhắn đã lưu.` : 'Chưa có tin nhắn nào bị thu hồi gần đây';
     status.hidden = messages.length > 0;
     clear.disabled = messages.length === 0;
     archiveParticipants = groupUnsendParticipants(messages);
@@ -2890,7 +2890,7 @@
             <span class="igt-v3-phase-pill">v3.2.0</span>
           </h2>
         </div>
-        <button id="igt-v3-close-btn" class="igt-v3-close-btn" title="Đóng">✕</button>
+        <button id="igt-v3-close-btn" class="igt-v3-close-btn" title="Đóng" aria-label="Đóng cài đặt">✕</button>
       </div>
 
       <!-- Scrollable Body -->
@@ -2931,112 +2931,66 @@
         </div>
         -->
 
-        <!-- SECTION 1: CHẾ ĐỘ ẨN DANH -->
-        <div class="igt-v3-section-group">
-          <div class="igt-v3-section-title">
-            <img class="igt-v3-sec-icon" src="${icon1Stealth}" alt="" />
-            <span>Chế độ Ẩn danh</span>
-          </div>
+        <section class="igt-v3-section-group" aria-labelledby="igt-privacy-heading">
+          <h3 class="igt-v3-section-title" id="igt-privacy-heading">Chế độ ẩn danh</h3>
           <div class="igt-v3-section">
             <div class="igt-v3-grid-row">
-              
-              <!-- Xem Story Ẩn danh -->
               <div class="igt-v3-feature-col">
                 <div class="igt-v3-feat-left">
-                  <div class="igt-v3-popover-wrap">
-                    <span class="igt-v3-info-icon" title="Xem chú thích">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                      </svg>
-                    </span>
-                    <div class="igt-v3-popover-box">
-                      <div class="igt-v3-popover-title">👻 Xem Story Ẩn danh</div>
-                      <div class="igt-v3-popover-desc">Xem Story mà không tăng view, chủ tài khoản hoàn toàn không biết bạn đã xem.</div>
-                    </div>
-                  </div>
-                  <span class="igt-v3-feat-name">Xem Story Ẩn danh</span>
+                  <label for="igt-toggle-ghost-story" class="igt-v3-feat-name">Xem Story ẩn danh</label>
+                  <span class="igt-v3-feat-desc" id="igt-story-desc">Không hiển thị tên trong danh sách người xem</span>
                 </div>
                 <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-ghost-story" ${v3Settings.ghostStory ? 'checked' : ''} />
+                  <input type="checkbox" id="igt-toggle-ghost-story" aria-label="Xem Story ẩn danh" aria-describedby="igt-story-desc" ${v3Settings.ghostStory ? 'checked' : ''} />
                   <span class="igt-v3-slider"></span>
                 </label>
               </div>
-
-              <!-- Đọc Tin nhắn Ẩn danh -->
               <div class="igt-v3-feature-col">
                 <div class="igt-v3-feat-left">
-                  <div class="igt-v3-popover-wrap">
-                    <span class="igt-v3-info-icon" title="Xem chú thích">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                      </svg>
-                    </span>
-                    <div class="igt-v3-popover-box">
-                      <div class="igt-v3-popover-title">🕶️ Đọc Tin nhắn Ẩn danh</div>
-                      <div class="igt-v3-popover-desc">Đọc tin không hiện "Đã xem". Tự động gửi đã xem khi bạn nhắn lại để tránh lộ tool.</div>
-                    </div>
-                  </div>
-                  <span class="igt-v3-feat-name">Đọc Tin nhắn Ẩn danh</span>
+                  <label for="igt-toggle-ghost-dm" class="igt-v3-feat-name">Đọc tin nhắn ẩn danh</label>
+                  <span class="igt-v3-feat-desc" id="igt-dm-desc">Ẩn trạng thái "Đã xem" (Seen) khi mở chat</span>
                 </div>
                 <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-ghost-dm" ${v3Settings.ghostDM ? 'checked' : ''} />
+                  <input type="checkbox" id="igt-toggle-ghost-dm" aria-label="Đọc tin nhắn ẩn danh" aria-describedby="igt-dm-desc" ${v3Settings.ghostDM ? 'checked' : ''} />
                   <span class="igt-v3-slider"></span>
                 </label>
               </div>
             </div>
-            <section id="igt-unsend-history" aria-labelledby="igt-unsend-heading">
-              <h3 id="igt-unsend-heading" tabindex="-1">Tin nhắn đã thu hồi</h3>
+          </div>
+        </section>
+
+        <section class="igt-v3-section-group" aria-labelledby="igt-unsend-heading">
+          <h3 class="igt-v3-section-title" id="igt-unsend-heading" tabindex="-1">Tin nhắn đã thu hồi</h3>
+          <div class="igt-v3-section" id="igt-unsend-history">
+            <div class="igt-unsend-toolbar">
               <label>
                 <input type="checkbox" id="igt-toggle-unsend-archive" ${v3Settings.unsendArchive ? 'checked' : ''} />
-                Lưu tin nhắn và phương tiện bị thu hồi
+                <span>Tự động lưu tin nhắn & ảnh</span>
               </label>
-              <p id="igt-unsend-status" role="status"></p>
-              <ul id="igt-unsend-list"></ul>
-              <div class="igt-unsend-actions">
-                <button type="button" class="igt-unsend-clear" id="igt-unsend-clear" disabled>Xóa tất cả</button>
-              </div>
-            </section>
+              <button type="button" class="igt-unsend-clear" id="igt-unsend-clear" disabled>Xóa tất cả</button>
+            </div>
+            <p id="igt-unsend-status" role="status"></p>
+            <ul id="igt-unsend-list"></ul>
           </div>
-        </div>
+        </section>
 
-        <!-- SECTION 2: HIỂN THỊ -->
-        <div class="igt-v3-section-group">
-          <div class="igt-v3-section-title">
-            <img class="igt-v3-sec-icon" src="${icon2Display}" alt="" />
-            <span>Hiển thị</span>
-          </div>
+        <section class="igt-v3-section-group" aria-labelledby="igt-display-heading">
+          <h3 class="igt-v3-section-title" id="igt-display-heading">Hiển thị & Tải xuống</h3>
           <div class="igt-v3-section">
-            <!-- XEM ẢNH ĐẠI DIỆN FULL HD -->
-            <div class="igt-v3-grid-row" style="margin-top: 8px;">
+            <div class="igt-v3-grid-row">
               <div class="igt-v3-feature-col">
                 <div class="igt-v3-feat-left">
-                  <div class="igt-v3-popover-wrap">
-                    <span class="igt-v3-info-icon" title="Xem chú thích">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                      </svg>
-                    </span>
-                    <div class="igt-v3-popover-box">
-                      <div class="igt-v3-popover-title">🔍 Xem AVT</div>
-                      <div class="igt-v3-popover-desc">Nhấp đúp hoặc Alt + Click vào bất kỳ ảnh đại diện nào để mở popup xem ảnh gốc 1080p và tải về.</div>
-                    </div>
-                  </div>
-                  <span class="igt-v3-feat-name">Xem AVT</span>
+                  <label for="igt-toggle-hd-avatar" class="igt-v3-feat-name">Xem & Phóng to Avatar (AVT)</label>
+                  <span class="igt-v3-feat-desc" id="igt-avatar-desc">Nhấp đúp hoặc Alt + click ảnh đại diện để xem full HD</span>
                 </div>
                 <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-hd-avatar" ${v3Settings.hdAvatar ? 'checked' : ''} />
+                  <input type="checkbox" id="igt-toggle-hd-avatar" aria-label="Xem & Phóng to Avatar" aria-describedby="igt-avatar-desc" ${v3Settings.hdAvatar ? 'checked' : ''} />
                   <span class="igt-v3-slider"></span>
                 </label>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
         <!-- SECTION 3: CHẾ ĐỘ XEM NÂNG CAO (ĐÃ ẨN & COMMENT THEO YÊU CẦU ĐỂ TỐI ƯU TẢI TRANG) -->
         <!--
@@ -3860,7 +3814,7 @@
             <img class="igt-v3-scan-loading-gif" src="${loadingGifUrl}" alt="" />
             <span>Đang quét</span>
           </span>
-          <button id="igt-scan-close-btn" class="igt-v3-close-btn" title="Đóng">✕</button>
+          <button id="igt-scan-close-btn" class="igt-v3-close-btn" title="Đóng" aria-label="Đóng cài đặt">✕</button>
         </div>
       </div>
 
@@ -4313,7 +4267,7 @@
           </div>
         </div>
 
-        <button id="igt-snap-close-btn" class="igt-v3-close-btn" title="Đóng">✕</button>
+        <button id="igt-snap-close-btn" class="igt-v3-close-btn" title="Đóng" aria-label="Đóng cài đặt">✕</button>
       </div>
 
       <!-- 4 Tabs Chuyên Sâu: Followers, Following, ⚡ Biến động (Diff), 👥 Tương hỗ (Mutual) -->

@@ -143,7 +143,7 @@
         check(document.querySelector('#igt-v3-drawer-panel').classList.contains('igt-open'), 'Mở lịch sử từ ngăn InstaTweaks');
         const heading = document.getElementById('igt-unsend-heading');
         check(heading.getBoundingClientRect().height > 0 && !heading.closest('details'), 'Lịch sử hiện ngay khi mở InstaTweaks');
-        await waitFor(() => /Không có|đã lưu/.test(status.textContent), 'Mở được lịch sử');
+        await waitFor(() => /Chưa có|đã lưu/.test(status.textContent), 'Mở được lịch sử');
         if (reloadPhase) {
           check(toggle.checked && stored().length === 11, 'Cài đặt và bản sao tồn tại sau khi tải lại');
           const image = findMedia('img.igt-unsend-media');
@@ -172,7 +172,7 @@
           await waitFor(() => detail.hidden && !cards().some(card => card.dataset.participant === selected), 'Xóa bản sao của người đang xem');
           check(stored().length === 11 - removed && !clearButton.disabled, 'Xóa ở tiêu đề giữ bản sao của người khác');
           clearButton.click();
-          await waitFor(() => /Không có/.test(status.textContent), 'Xóa được bản sao');
+          await waitFor(() => /Chưa có/.test(status.textContent), 'Xóa được bản sao');
           check(stored().length === 0 && detail.hidden, 'Xóa bản sao qua giao diện và đóng ngăn chat');
           const stillAccessible = await fetch(image.src).then(() => true, () => false);
           check(!stillAccessible, 'Thu hồi URL cục bộ sau khi xóa');
@@ -185,9 +185,9 @@
 
         if (!clearButton.disabled) {
           clearButton.click();
-          await waitFor(() => /Không có/.test(status.textContent), 'Dọn dữ liệu từ lần kiểm thử trước');
+          await waitFor(() => /Chưa có/.test(status.textContent), 'Dọn dữ liệu từ lần kiểm thử trước');
         }
-        check(status.textContent === 'Không có tin nhắn nào được thu hồi' && clearButton.textContent === 'Xóa tất cả' && clearButton.disabled,
+        check(status.textContent === 'Chưa có tin nhắn nào bị thu hồi gần đây' && clearButton.textContent === 'Xóa tất cả' && clearButton.disabled,
           'Trạng thái trống và nút Xóa tất cả');
         check(heading.textContent === 'Tin nhắn đã thu hồi' &&
           !document.getElementById('igt-unsend-current-chat'), 'Bỏ nhãn thử nghiệm và bộ lọc chat hiện tại');
@@ -305,7 +305,7 @@
         sendMedia('mid.$unrecalled', 'IMAGES', 'SlideMessageImageContent', { attachments: [{ attachment_cdn_url: `${cdn}/unrecalled.png` }] });
         document.cookie = 'ds_user_id=300200100; path=/';
         window.dispatchEvent(new Event('__IG_NAVIGATED__'));
-        await waitFor(() => /Không có/.test(status.textContent), 'Đổi tài khoản ẩn dữ liệu lịch sử');
+        await waitFor(() => /Chưa có/.test(status.textContent), 'Đổi tài khoản ẩn dữ liệu lịch sử');
         check(stored().length === 0, 'Mỗi tài khoản có lịch sử riêng');
         sessionStorage.setItem('unsend-test-results', JSON.stringify(output));
         location.replace('/tests/test_unsend.html?reload');
