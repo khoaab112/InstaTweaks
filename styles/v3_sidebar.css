@@ -693,6 +693,10 @@
   transition: all 0.2s ease !important;
 }
 
+.igt-v3-grid-row > .igt-v3-feature-col:only-child {
+  grid-column: 1 / -1;
+}
+
 .igt-v3-feature-col:hover {
   background: rgba(255, 255, 255, 0.06) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
@@ -813,108 +817,6 @@
   font-size: 11px !important;
   line-height: 1.45 !important;
   color: #d4d4d8 !important;
-}
-
-/* Hộp chẩn đoán phần cứng & Băng thông mạng trong Popover của Video HD */
-.igt-v3-diag-box {
-  margin-top: 8px !important;
-  padding-top: 8px !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 5px !important;
-}
-
-.igt-v3-diag-row {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  font-size: 10.5px !important;
-  color: #a1a1aa !important;
-}
-
-.igt-v3-diag-val {
-  font-weight: 600 !important;
-  font-size: 10px !important;
-}
-
-.igt-v3-diag-val.good {
-  color: #4ade80 !important;
-}
-
-.igt-v3-diag-val.warn {
-  color: #facc15 !important;
-}
-
-.igt-v3-diag-val.bad {
-  color: #f87171 !important;
-}
-
-.igt-diag-tag {
-  padding: 1px 6px !important;
-  border-radius: 4px !important;
-  font-size: 10px !important;
-  font-weight: 700 !important;
-}
-
-.igt-diag-tag.optimal {
-  background: rgba(34, 197, 94, 0.2) !important;
-  color: #4ade80 !important;
-  border: 1px solid rgba(34, 197, 94, 0.4) !important;
-}
-
-.igt-diag-tag.moderate {
-  background: rgba(234, 179, 8, 0.2) !important;
-  color: #facc15 !important;
-  border: 1px solid rgba(234, 179, 8, 0.4) !important;
-}
-
-.igt-diag-tag.low {
-  background: rgba(239, 68, 68, 0.2) !important;
-  color: #f87171 !important;
-  border: 1px solid rgba(239, 68, 68, 0.4) !important;
-}
-
-.igt-v3-diag-desc {
-  font-size: 10px !important;
-  line-height: 1.4 !important;
-  color: #cbd5e1 !important;
-  background: rgba(255, 255, 255, 0.04) !important;
-  border-radius: 6px !important;
-  padding: 5px 8px !important;
-  margin-top: 3px !important;
-  border-left: 2px solid #38bdf8 !important;
-}
-
-/* Badge chẩn đoán nhỏ bên cạnh Video HD */
-.igt-perf-badge {
-  font-size: 9.5px !important;
-  font-weight: 700 !important;
-  padding: 1px 5px !important;
-  border-radius: 4px !important;
-  margin-left: 4px !important;
-  cursor: help !important;
-  vertical-align: middle !important;
-  white-space: nowrap !important;
-  display: inline-block !important;
-}
-
-.igt-perf-badge.optimal {
-  background: rgba(34, 197, 94, 0.15) !important;
-  color: #4ade80 !important;
-  border: 1px solid rgba(34, 197, 94, 0.3) !important;
-}
-
-.igt-perf-badge.moderate {
-  background: rgba(234, 179, 8, 0.15) !important;
-  color: #facc15 !important;
-  border: 1px solid rgba(234, 179, 8, 0.3) !important;
-}
-
-.igt-perf-badge.low {
-  background: rgba(239, 68, 68, 0.15) !important;
-  color: #f87171 !important;
-  border: 1px solid rgba(239, 68, 68, 0.3) !important;
 }
 
 .igt-v3-feature-row {
@@ -2260,21 +2162,6 @@
   font-weight: 600 !important;
 }
 
-/* --- 12. VIDEO SHARPNESS FILTER STYLE (CHUẨN HD SẮC NÉT & MỊN MƯỢT, KHÔNG VỠ HẠT) --- */
-video.igt-sharp-video {
-  filter: url("#igt-video-sharpen") contrast(105%) saturate(103%) brightness(101%) !important;
-  transform: translateZ(0) !important;
-  backface-visibility: hidden !important;
-}
-
-/* BADGE HD PRO TRÊN VIDEO (ĐÃ ẨN HOÀN TOÀN THEO YÊU CẦU) */
-.igt-video-hd-badge {
-  display: none !important;
-  visibility: hidden !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-
 /* STATUS BADGE VÙNG ĐỎ BÊN TRÁI CHO GHOST STORY (XEM STORY ẨN DANH) */
 .igt-v3-stealth-badge.igt-v3-story-badge {
   position: fixed !important;
@@ -2518,20 +2405,6 @@ body[class*="theme-dark"] .igt-v3-dm-cat-img {
     opacity: 0.5;
     transform: scale(0.85);
   }
-}
-
-/* --- 13. CHẶN QUẢNG CÁO INSTAGRAM FEED (CHỈ ẨN ĐÚNG BÀI VIẾT QUẢNG CÁO, TUYỆT ĐỐI KHÔNG ẨN CONTAINER CHỨA FEED) --- */
-.igt-ad-blocked {
-  display: none !important;
-  visibility: hidden !important;
-  height: 0px !important;
-  min-height: 0px !important;
-  max-height: 0px !important;
-  margin: 0px !important;
-  padding: 0px !important;
-  opacity: 0 !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
 }
 
 /* ==========================================================================

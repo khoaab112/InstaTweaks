@@ -4809,7 +4809,12 @@
       if (window.location.pathname.includes('/reels') || 
           window.location.pathname.includes('/reel') || 
           isSingleVideoPost(post)) {
-        pauseCurrentAudio();
+        // A background scan also visits offscreen/preloaded videos. Only stop audio
+        // owned by the post whose music controls are being removed; viewport autoplay
+        // decides when a different video should take over from the current music post.
+        if (currentActive?.wrapper && post.contains(currentActive.wrapper)) {
+          pauseCurrentAudio();
+        }
         post.querySelectorAll('.ig-music-controls-container, .ig-music-feed-bar').forEach(el => el.remove());
         attachFloatingDownloadButton(post);
         return;

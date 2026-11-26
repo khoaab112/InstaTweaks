@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>InstaTweaks — Home feed audio regression</title>
+<link rel="stylesheet" href="/styles/player.css">
+<style>
+  body { margin: 0; min-height: 5000px; }
+  article { position: absolute; left: 40px; width: 400px; height: 500px; }
+  article img { display: block; width: 400px; height: 320px; }
+  video { width: 400px; height: 320px; }
+  #previous-video { top: -900px; } #song-one { top: 150px; }
+  #next-video { top: 1500px; } #song-two { top: 2500px; }
+  #results { position: fixed; right: 10px; top: 10px; max-width: 500px; }
+</style>
+<body>
+<main>
+  <article id="previous-video"><video muted playsinline></video><section></section></article>
+  <article id="song-one"><a href="/p/FeedSongOne/">Post one</a><img alt="First music post" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='320'%3E%3Crect width='400' height='320' fill='teal'/%3E%3C/svg%3E"><section></section></article>
+  <article id="next-video"><video muted playsinline></video><section></section></article>
+  <article id="song-two"><a href="/p/FeedSongTwo/">Post two</a><img alt="Second music post" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='320'%3E%3Crect width='400' height='320' fill='purple'/%3E%3C/svg%3E"><section></section></article>
+</main>
+<div id="fixture-changes"></div><pre id="results">Running…</pre>
+<script>
+  const fixtureErrors = [];
+  addEventListener('error', event => fixtureErrors.push(event.message));
+  addEventListener('unhandledrejection', event => fixtureErrors.push(String(event.reason)));
+  history.replaceState({}, '', '/');
+  Object.assign(window.chrome ??= {}, {
+    runtime: { id: 'feed-audio-test', getURL: path => '/' + path },
+    storage: {
+      sync: { get: (keys, callback) => callback({ autoplay: true, autoUnmute: false, volume: 0.1 }) },
+      onChanged: { addListener() {} }
+    }
+  });
+  // Real PCM audio decoded by the browser, with no network or Instagram account.
+  const rate = 8000, samples = rate * 20;
+  const wav = new ArrayBuffer(44 + samples * 2), view = new DataView(wav);
+  const text = (offset, value) => [...value].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, wav.byteLength - 8, true); text(8, 'WAVE'); text(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, samples * 2, true);
+  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.sin(i * 2 * Math.PI * 220 / rate) * 1000, true);
+  const fixtureAudioUrl = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+  const cache = document.createElement('script'); cache.type = 'application/json'; cache.id = '__ig_music_cache__';
+  cache.textContent = JSON.stringify(['FeedSongOne', 'FeedSongTwo'].map(code => ({
+    code, audioUrl: fixtureAudioUrl, title: 'Fixture audio', artist: 'Test', startTimeMs: 0, clipDurationMs: 20000
+  })));
+  document.body.append(cache);
+</script>
+<script src="/scripts/content.js"></script>
+<script>
+  addEventListener('DOMContentLoaded', async () => {
+    const output = [], timings = {};
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const assert = (condition, label) => { if (!condition) throw Error(label); output.push('PASS: ' + label); };
+    const wait = async (predicate, label) => {
+      for (let i = 0; i < 100; i++) { if (predicate()) return; await sleep(50); }
+      throw Error('Timed out: ' + label);
+    };
+    let mutations;
+    try {
+      const one = document.getElementById('song-one'), two = document.getElementById('song-two');
+      const video = document.getElementById('next-video');
+      await wait(() => one.querySelector('.ig-music-feed-bar')?._audio, 'first audio binding');
+      const firstBar = one.querySelector('.ig-music-feed-bar'), firstAudio = firstBar._audio;
+      let firstPauses = 0; firstAudio.addEventListener('pause', () => firstPauses++);
+      firstBar.querySelector('.ig-feed-speaker-btn').click();
+      await wait(() => !firstAudio.paused && firstAudio.currentTime > 0, 'first playback');
+      mutations = setInterval(() => {
+        const span = document.createElement('span'); span.textContent = 'DOM refresh';
+        document.getElementById('fixture-changes').replaceChildren(span);
+      }, 800);
+      const firstStart = firstAudio.currentTime; await sleep(6200);
+      timings.firstSeconds = +(firstAudio.currentTime - firstStart).toFixed(2);
+      assert(!firstAudio.paused && timings.firstSeconds > 5 && firstPauses === 0,
+        'music after a video survives 6 seconds and repeated DOM scans');
+
+      one.style.top = '-1800px'; video.style.top = '150px'; dispatchEvent(new Event('scroll'));
+      await wait(() => firstAudio.paused, 'yield music to centered video');
+      assert(firstAudio.paused, 'scrolling to a single video still stops previous post music');
+
+      video.style.top = '-900px'; two.style.top = '150px';
+      await wait(() => two.querySelector('.ig-music-feed-bar')?._audio, 'second audio binding');
+      dispatchEvent(new Event('scroll'));
+      const secondAudio = two.querySelector('.ig-music-feed-bar')._audio;
+      let secondPauses = 0; secondAudio.addEventListener('pause', () => secondPauses++);
+      await wait(() => !secondAudio.paused && secondAudio.currentTime > 0, 'second autoplay');
+      assert(!secondAudio.paused, 'music auto-starts after the next video without another speaker click');
+      const secondStart = secondAudio.currentTime; await sleep(6200);
+      timings.secondSeconds = +(secondAudio.currentTime - secondStart).toFixed(2);
+      assert(!secondAudio.paused && timings.secondSeconds > 5 && secondPauses === 0,
+        'next music post survives another 6 seconds without interruption');
+      assert(fixtureErrors.length === 0, 'no uncaught browser runtime errors');
+      firstAudio.pause(); secondAudio.pause(); URL.revokeObjectURL(fixtureAudioUrl);
+      window.feedAudioTestResult = { passed: output.length, failed: 0, timings, output };
+    } catch (error) {
+      window.feedAudioTestResult = { passed: output.length, failed: 1, timings, output, error: error.message, runtimeErrors: fixtureErrors };
+    } finally { clearInterval(mutations); }
+    document.getElementById('results').textContent = JSON.stringify(feedAudioTestResult, null, 2);
+  });
+</script>
+</body>
+</html>

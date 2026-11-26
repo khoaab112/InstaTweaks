@@ -2,8 +2,6 @@
  * INSTATWEAKS v3.0 - CORE MODULE
  * - Quản lý Sidebar v3.0 Drawer
  * - Ghost Story & Ghost DM Controller
- * - Clean Feed AdBlocker
- * - Làm nét Video HD (Cấp 1 & Cấp 2 - 1 Nút gạt duy nhất)
  * - Quick Profile Inspector
  * - IndexedDB Engine & Backup/Restore System
  */
@@ -33,8 +31,6 @@
   const DEFAULT_SETTINGS = {
     ghostStory: true,
     ghostDM: true,
-    adblock: true,
-    videoSharpness: true,
     ghostViewOnce: true,
     unsendArchive: false,
     hdAvatar: true
@@ -46,15 +42,11 @@
     try {
       const gs = localStorage.getItem('__igt_ghost_story__');
       const gdm = localStorage.getItem('__igt_ghost_dm__');
-      const ab = localStorage.getItem('__igt_adblock__');
-      const vs = localStorage.getItem('__igt_video_sharpness__');
       const ha = localStorage.getItem('__igt_hd_avatar__');
       const gvo = localStorage.getItem('__igt_ghost_view_once__');
 
       if (gs !== null) v3Settings.ghostStory = gs !== 'false';
       if (gdm !== null) v3Settings.ghostDM = gdm !== 'false';
-      if (ab !== null) v3Settings.adblock = ab !== 'false';
-      if (vs !== null) v3Settings.videoSharpness = vs !== 'false';
       if (ha !== null) v3Settings.hdAvatar = ha !== 'false';
       if (gvo !== null) v3Settings.ghostViewOnce = gvo !== 'false';
       v3Settings.unsendArchive = localStorage.getItem('__igt_unsend_archive__') === 'true';
@@ -63,12 +55,12 @@
   }
 
   function saveSettings(key, value) {
+    // Ignore obsolete or unknown keys when restoring older backups.
+    if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, key)) return;
     v3Settings[key] = Boolean(value);
     try {
       if (key === 'ghostStory') localStorage.setItem('__igt_ghost_story__', String(v3Settings.ghostStory));
       if (key === 'ghostDM') localStorage.setItem('__igt_ghost_dm__', String(v3Settings.ghostDM));
-      if (key === 'adblock') localStorage.setItem('__igt_adblock__', String(v3Settings.adblock));
-      if (key === 'videoSharpness') localStorage.setItem('__igt_video_sharpness__', String(v3Settings.videoSharpness));
       if (key === 'hdAvatar') localStorage.setItem('__igt_hd_avatar__', String(v3Settings.hdAvatar));
       if (key === 'ghostViewOnce') localStorage.setItem('__igt_ghost_view_once__', String(v3Settings.ghostViewOnce));
       if (key === 'unsendArchive') {
@@ -340,297 +332,6 @@
     } catch (err) {
       alert('Lỗi đọc file JSON: ' + err.message);
     }
-  }
-
-  // --- 3. BỘ LỌC LÀM NÉT VIDEO HD (CẤP 1 & CẤP 2 - 1 NÚT GẠT DUY NHẤT) ---
-  function injectSVGFilters() {
-    if (document.getElementById('igt-svg-filters')) return;
-    const svgWrap = document.createElement('div');
-    svgWrap.id = 'igt-svg-filters';
-    svgWrap.style.cssText = 'position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0; overflow: hidden;';
-    svgWrap.innerHTML = `
-      <svg width="0" height="0" version="1.1" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <filter id="igt-video-sharpen">
-            <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.5 0  -0.5 3 -0.5  0 -0.5 0" />
-          </filter>
-        </defs>
-      </svg>
-    `;
-    document.body.appendChild(svgWrap);
-  }
-
-  // --- CHẨN ĐOÁN TOÀN DIỆN: PHẦN CỨNG + BĂNG THÔNG MẠNG CHO LÀM NÉT VIDEO HD ---
-  function getSystemPerformanceDiagnosis() {
-    // 1. ĐO CẤU HÌNH PHẦN CỨNG (CPU, RAM, GPU)
-    const cores = navigator.hardwareConcurrency || 4;
-    const memory = navigator.deviceMemory || 8;
-
-    let gpuName = '';
-    let isDedicatedGpu = false;
-    try {
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      if (gl) {
-        const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
-        if (debugInfo) {
-          gpuName = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '';
-          if (/nvidia|geforce|rtx|gtx|radeon|amd|apple/i.test(gpuName)) {
-            isDedicatedGpu = true;
-          }
-        }
-      }
-    } catch (_) { }
-
-    const isHardwareGood = cores >= 4 && memory >= 4;
-
-    // 2. ĐO BĂNG THÔNG MẠNG THỰC TẾ (DOWNLINK, PING, EFFECTIVE TYPE)
-    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    const downlink = typeof conn?.downlink === 'number' ? conn.downlink : 10; // Mbps
-    const rtt = typeof conn?.rtt === 'number' ? conn.rtt : 40; // ms
-    const isSaveData = Boolean(conn?.saveData);
-    const is3GOr2G = conn?.effectiveType === '3g' || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g';
-
-    // Đánh giá trạng thái mạng (Video 1080p cần tối thiểu ~4.5 - 5 Mbps để buffer mượt mà)
-    let netStatus = 'good';
-    let netText = `~${downlink} Mbps (Ping ${rtt}ms)`;
-    let isNetworkGood = true;
-
-    if (isSaveData || is3GOr2G || downlink < 2.5) {
-      netStatus = 'bad';
-      netText = isSaveData ? 'Tiết kiệm 3G/4G' : `Chậm (~${downlink} Mbps)`;
-      isNetworkGood = false;
-    } else if (downlink >= 2.5 && downlink < 5) {
-      netStatus = 'warn';
-      netText = `Vừa đủ (~${downlink} Mbps)`;
-      isNetworkGood = false; // Có thể bị delay buffer nhẹ khi lướt nhanh
-    } else {
-      netStatus = 'good';
-      netText = `Mạnh (~${downlink} Mbps, ${rtt}ms)`;
-      isNetworkGood = true;
-    }
-
-    // 3. TỔNG HỢP KHUYẾN NGHỊ THỜI ĐIỂM HIỆN TẠI
-    if (isHardwareGood && isNetworkGood) {
-      return {
-        level: 'optimal',
-        badge: '⚡ Khuyên bật',
-        statusText: 'Rất mượt mà',
-        hwStatus: 'good',
-        hwText: `Đạt chuẩn (${cores} Cores, ${memory >= 8 ? '≥8GB' : memory + 'GB'} RAM)`,
-        netStatus,
-        netText,
-        advice: `Cả cấu hình máy lẫn băng thông mạng (~${downlink} Mbps) đều đạt chuẩn cao để phát 1080p mượt mà không lo xoay vòng chờ tải.`
-      };
-    } else if (isHardwareGood && !isNetworkGood) {
-      return {
-        level: 'moderate',
-        badge: '⚠️ Mạng chậm',
-        statusText: 'Băng thông yếu',
-        hwStatus: 'good',
-        hwText: `Đủ mạnh (${cores} Cores CPU)`,
-        netStatus,
-        netText,
-        advice: `Máy bạn đủ mạnh nhưng băng thông mạng hiện tại (~${downlink} Mbps) hơi thấp. Ép 1080p có thể khiến video bị xoay vòng chờ tải (buffering).`
-      };
-    } else if (!isHardwareGood && isNetworkGood) {
-      return {
-        level: 'moderate',
-        badge: '⚠️ Máy yếu',
-        statusText: 'Phần cứng thấp',
-        hwStatus: 'warn',
-        hwText: `Cơ bản (${cores} Cores CPU)`,
-        netStatus,
-        netText,
-        advice: `Băng thông mạng rất tốt nhưng CPU/GPU máy bạn có thể bị khựng khung hình khi áp bộ lọc nét. Hãy tắt nếu thấy giật lag.`
-      };
-    } else {
-      return {
-        level: 'low',
-        badge: '🛑 Khuyên tắt',
-        statusText: 'Không khuyến nghị',
-        hwStatus: 'bad',
-        hwText: 'Cấu hình thấp',
-        netStatus,
-        netText,
-        advice: `Cả máy lẫn mạng đều đang bị hạn chế. Bạn nên tắt chế độ này để Instagram tải và phát video ổn định nhất.`
-      };
-    }
-  }
-
-  // TỐI ƯU HIỆU NĂNG: Chỉ áp dụng bộ lọc cho video ĐANG TRONG KHUNG NHÌN (Viewport)
-  let videoIntersectionObserver = null;
-  function getOrCreateVideoObserver() {
-    if (!videoIntersectionObserver && typeof IntersectionObserver !== 'undefined') {
-      videoIntersectionObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          const vid = entry.target;
-          if (entry.isIntersecting && v3Settings.videoSharpness) {
-            if (!vid.classList.contains('igt-sharp-video')) {
-              vid.classList.add('igt-sharp-video');
-            }
-          } else {
-            vid.classList.remove('igt-sharp-video');
-          }
-        });
-      }, { threshold: 0.15 });
-    }
-    return videoIntersectionObserver;
-  }
-
-  function applyVideoSharpness() {
-    // Xóa bỏ hoàn toàn logo / badge HD PRO trên video theo yêu cầu
-    const existingBadges = document.querySelectorAll('.igt-video-hd-badge');
-    existingBadges.forEach((b) => b.remove());
-
-    const isEnabled = v3Settings.videoSharpness;
-    const observer = getOrCreateVideoObserver();
-
-    if (!isEnabled) {
-      document.querySelectorAll('.igt-sharp-video').forEach((v) => {
-        v.classList.remove('igt-sharp-video');
-        v.removeAttribute('data-igt-sharp-tracked');
-        if (observer) observer.unobserve(v);
-      });
-      return;
-    }
-
-    const videos = document.querySelectorAll('video:not([data-igt-sharp-tracked])');
-    videos.forEach((video) => {
-      video.setAttribute('data-igt-sharp-tracked', '1');
-      if (observer) {
-        observer.observe(video);
-      } else if (!video.classList.contains('igt-sharp-video')) {
-        video.classList.add('igt-sharp-video');
-      }
-    });
-  }
-
-  // --- 4. CHẶN QUẢNG CÁO NEWFEED (CLEAN FEED ADBLOCK CHÍNH XÁC 100%, KHÔNG LỖI KHOẢNG TRẮNG) ---
-  const AD_TAG_TEXTS = new Set([
-    'ad', 'sponsored', 'được tài trợ', 'quảng cáo', 'patrocinado',
-    'publicidad', 'gesponsert', 'sponsorisé', 'sponsorizzato', 'sponsorowane', 'anzeige'
-  ]);
-
-  // CHỈ GIỮ CÁC TỪ KHÓA NÚT KÊU GỌI QUẢNG CÁO (CTA) ĐẶC TRƯNG - TUYỆT ĐỐI KHÔNG DÙNG "XEM THÊM" HOẶC "MORE"
-  const AD_CTA_KEYWORDS = [
-    'apply now', 'learn more', 'shop now', 'sign up', 'install now',
-    'get offer', 'book now', 'contact us', 'order now', 'get quote',
-    'đăng ký ngay', 'tìm hiểu thêm', 'mua ngay', 'tải ngay'
-  ];
-
-  let blockedAdsCount = 0;
-
-  function findExactPostContainer(node) {
-    if (!node) return null;
-    const art = node.closest('article');
-    if (art) return art;
-
-    let cur = node.parentElement;
-    while (cur && cur !== document.body && cur.tagName !== 'MAIN') {
-      // Dừng lại ngay lập tức ở container đầu tiên có chứa nút Like và Bình luận của bài viết
-      const hasLike = cur.querySelector && cur.querySelector('svg[aria-label*="Like"], svg[aria-label*="Thích"]');
-      const hasComment = cur.querySelector && cur.querySelector('svg[aria-label*="Comment"], svg[aria-label*="Bình luận"]');
-      if (hasLike && hasComment) {
-        return cur; // Khớp chuẩn xác thẻ bài viết, không trèo lên container ảo hay khung feed cha
-      }
-      cur = cur.parentElement;
-    }
-    return null;
-  }
-
-  function hideAdPost(post) {
-    if (!post || post.classList.contains('igt-ad-blocked')) return;
-    post.classList.add('igt-ad-blocked');
-    post.style.setProperty('display', 'none', 'important');
-    post.style.setProperty('height', '0px', 'important');
-    post.style.setProperty('min-height', '0px', 'important');
-    post.style.setProperty('max-height', '0px', 'important');
-    post.style.setProperty('margin', '0px', 'important');
-    post.style.setProperty('padding', '0px', 'important');
-    post.style.setProperty('overflow', 'hidden', 'important');
-
-    // Nếu thẻ cha là wrapper 1-1 của bài viết trong bộ cuộn ảo thì thu gọn luôn để tránh khoảng trống
-    const parent = post.parentElement;
-    if (parent && parent.children.length === 1 && parent.tagName !== 'MAIN' && parent.tagName !== 'BODY') {
-      parent.classList.add('igt-ad-blocked');
-      parent.style.setProperty('display', 'none', 'important');
-      parent.style.setProperty('height', '0px', 'important');
-      parent.style.setProperty('min-height', '0px', 'important');
-      parent.style.setProperty('margin', '0px', 'important');
-      parent.style.setProperty('padding', '0px', 'important');
-    }
-
-    blockedAdsCount++;
-    updateAdBlockCountUI();
-  }
-
-  function unblockAllAds() {
-    document.querySelectorAll('.igt-ad-blocked').forEach((el) => {
-      el.classList.remove('igt-ad-blocked');
-      el.style.removeProperty('display');
-      el.style.removeProperty('height');
-      el.style.removeProperty('min-height');
-      el.style.removeProperty('max-height');
-      el.style.removeProperty('margin');
-      el.style.removeProperty('padding');
-      el.style.removeProperty('overflow');
-    });
-    document.querySelectorAll('[data-igt-ad-checked]').forEach((el) => {
-      el.removeAttribute('data-igt-ad-checked');
-    });
-    blockedAdsCount = 0;
-    updateAdBlockCountUI();
-  }
-
-  function cleanFeedAds() {
-    if (!v3Settings.adblock) {
-      unblockAllAds();
-      return;
-    }
-
-    // 1. Quét tìm các bài viết (article) mới xuất hiện chưa được kiểm tra
-    const articles = document.querySelectorAll('article:not([data-igt-ad-checked])');
-    if (articles.length === 0) return;
-
-    articles.forEach((art) => {
-      art.setAttribute('data-igt-ad-checked', '1');
-
-      // 1. Kiểm tra link chuyển hướng quảng cáo (l.instagram.com)
-      const adLink = art.querySelector('a[href*="l.instagram.com"], a[href*="instagram.com/ads/"]');
-      if (adLink) {
-        hideAdPost(art);
-        return;
-      }
-
-      // 2. Quét nhanh nhãn "Ad" / "Được tài trợ" hoặc nút CTA quảng cáo trong article
-      const candidates = art.querySelectorAll('header span, header a, div[role="button"], a[role="link"], button');
-      for (let i = 0; i < candidates.length; i++) {
-        const el = candidates[i];
-        if (el.children.length > 2) continue;
-        const text = (el.innerText || el.textContent || '').trim().toLowerCase();
-        if (!text || text.length > 25) continue;
-
-        let isAdMatch = false;
-        if (AD_TAG_TEXTS.has(text)) {
-          isAdMatch = true;
-        } else if (el.tagName === 'A' || el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || el.getAttribute('role') === 'link') {
-          if (AD_CTA_KEYWORDS.some((cta) => text === cta || text === cta + ' >' || text.startsWith(cta + ' '))) {
-            isAdMatch = true;
-          }
-        }
-
-        if (isAdMatch) {
-          hideAdPost(art);
-          break;
-        }
-      }
-    });
-  }
-
-  function updateAdBlockCountUI() {
-    const el = document.getElementById('igt-adblock-count-label');
-    if (el) el.innerText = `(Đã lọc: ${blockedAdsCount})`;
   }
 
   // --- 4.1. TÌM VỊ TRÍ HEADER CỘT TIN NHẮN TRỰC TIẾP (DIRECT INBOX HEADER) ---
@@ -3176,7 +2877,6 @@
     document.body.appendChild(backdrop);
 
     // 2. Drawer Panel
-    const diag = getSystemPerformanceDiagnosis();
     const drawer = document.createElement('aside');
     drawer.id = 'igt-v3-drawer-panel';
     drawer.className = 'igt-v3-drawer-panel';
@@ -3310,78 +3010,7 @@
             <span>Hiển thị</span>
           </div>
           <div class="igt-v3-section">
-            <div class="igt-v3-grid-row">
-
-              <!-- Chặn Quảng Cáo Web -->
-              <div class="igt-v3-feature-col">
-                <div class="igt-v3-feat-left">
-                  <div class="igt-v3-popover-wrap">
-                    <span class="igt-v3-info-icon" title="Xem chú thích">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                      </svg>
-                    </span>
-                    <div class="igt-v3-popover-box">
-                      <div class="igt-v3-popover-title">🛡️ Chặn Quảng Cáo Web</div>
-                      <div class="igt-v3-popover-desc">Lọc sạch các bài viết Được tài trợ (Sponsored/Ad) trên Bảng tin.</div>
-                    </div>
-                  </div>
-                  <span class="igt-v3-feat-name">
-                    Chặn Quảng Cáo
-                    <span id="igt-adblock-count-label" style="font-size: 10px; color: #22c55e; margin-left: 2px;"></span>
-                  </span>
-                </div>
-                <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-adblock" ${v3Settings.adblock ? 'checked' : ''} />
-                  <span class="igt-v3-slider"></span>
-                </label>
-              </div>
-
-              <!-- Làm Nét Video HD (1080p) -->
-              <div class="igt-v3-feature-col">
-                <div class="igt-v3-feat-left">
-                  <div class="igt-v3-popover-wrap">
-                    <span class="igt-v3-info-icon" title="Xem chú thích & Chẩn đoán cấu hình">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                      </svg>
-                    </span>
-                    <div class="igt-v3-popover-box">
-                      <div class="igt-v3-popover-title">🎬 Làm Nét Video</div>
-                      <div class="igt-v3-popover-desc">Tăng nét viền nhẹ cho video đang xem. Độ phân giải phát do Instagram lựa chọn.</div>
-                      <div class="igt-v3-diag-box">
-                        <div class="igt-v3-diag-row">
-                          <span>💻 Cấu hình máy:</span>
-                          <span class="igt-v3-diag-val ${diag.hwStatus}">${diag.hwText}</span>
-                        </div>
-                        <div class="igt-v3-diag-row">
-                          <span>🌐 Băng thông mạng:</span>
-                          <span class="igt-v3-diag-val ${diag.netStatus}">${diag.netText}</span>
-                        </div>
-                        <div class="igt-v3-diag-row" style="margin-top: 3px;">
-                          <span>⚡ Đánh giá:</span>
-                          <strong class="igt-diag-tag ${diag.level}">${diag.statusText}</strong>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <span class="igt-v3-feat-name">
-                    Làm Nét Video
-                    <span id="igt-perf-badge-label" class="igt-perf-badge ${diag.level}" title="Chẩn đoán phần cứng & mạng">${diag.badge}</span>
-                  </span>
-                </div>
-                <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-sharpness" ${v3Settings.videoSharpness ? 'checked' : ''} />
-                  <span class="igt-v3-slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <!-- HÀNG 2: XEM ẢNH ĐẠI DIỆN FULL HD 1080P -->
+            <!-- XEM ẢNH ĐẠI DIỆN FULL HD -->
             <div class="igt-v3-grid-row" style="margin-top: 8px;">
               <div class="igt-v3-feature-col">
                 <div class="igt-v3-feat-left">
@@ -3552,41 +3181,9 @@
       if (participant) clearUnsendCopies(event.currentTarget, participant);
     });
 
-    const tAd = document.getElementById('igt-toggle-adblock');
-    if (tAd) tAd.addEventListener('change', (e) => saveSettings('adblock', e.target.checked));
 
     const tAvatar = document.getElementById('igt-toggle-hd-avatar');
     if (tAvatar) tAvatar.addEventListener('change', (e) => saveSettings('hdAvatar', e.target.checked));
-
-    const tSharp = document.getElementById('igt-toggle-sharpness');
-    if (tSharp) {
-      tSharp.addEventListener('change', (e) => {
-        saveSettings('videoSharpness', e.target.checked);
-        if (e.target.checked) {
-          const currentDiag = getSystemPerformanceDiagnosis();
-          if (currentDiag.level !== 'optimal') {
-            console.log(`[InstaTweaks 3.0] HD Video bật khi mạng/phần cứng ở mức "${currentDiag.statusText}": ${currentDiag.advice}`);
-          }
-        }
-      });
-    }
-
-
-
-    // Tự động lắng nghe thay đổi băng thông mạng thời gian thực
-    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (conn && typeof conn.addEventListener === 'function') {
-      conn.addEventListener('change', () => {
-        const diag = getSystemPerformanceDiagnosis();
-        const badgeEl = document.getElementById('igt-perf-badge-label');
-        if (badgeEl) {
-          badgeEl.className = `igt-perf-badge ${diag.level}`;
-          badgeEl.innerText = diag.badge;
-        }
-      });
-    }
-
-
 
     // Xử lý Popover Chú thích (Hỗ trợ cả Hover chuột lẫn Click)
     const popoverWraps = document.querySelectorAll('.igt-v3-popover-wrap');
@@ -5463,11 +5060,7 @@
     const tDM = document.getElementById('igt-toggle-ghost-dm');
     if (tDM) tDM.checked = v3Settings.ghostDM;
 
-    const tAd = document.getElementById('igt-toggle-adblock');
-    if (tAd) tAd.checked = v3Settings.adblock;
 
-    const tSharp = document.getElementById('igt-toggle-sharpness');
-    if (tSharp) tSharp.checked = v3Settings.videoSharpness;
   }
 
   function toggleV3Drawer() {
@@ -5521,8 +5114,6 @@
   }
 
   function applyActiveSettings() {
-    applyVideoSharpness();
-    cleanFeedAds();
     updateGhostStatusBadge();
     scanAndAttachViewOnceButtons();
   }
@@ -5530,7 +5121,6 @@
   // --- 8. KHỞI CHẠY VÀ MUTATION OBSERVER ---
   function init() {
     loadSettings();
-    injectSVGFilters();
     initIndexedDB();
 
     // 1. Khởi tạo Drawer DOM ngay từ đầu để panel và backdrop luôn sẵn sàng, mở tức thì 0ms trễ
@@ -5609,8 +5199,6 @@
             try { observer.disconnect(); } catch (_) { }
             return;
           }
-          applyVideoSharpness();
-          cleanFeedAds();
           injectSidebarNavButton();
           updateGhostStatusBadge();
           scanAndAttachViewOnceButtons();

@@ -102,8 +102,6 @@
   const igtV3Settings = {
     ghostStory: localStorage.getItem('__igt_ghost_story__') !== 'false',
     ghostDM: localStorage.getItem('__igt_ghost_dm__') !== 'false',
-    adblock: localStorage.getItem('__igt_adblock__') !== 'false',
-    videoSharpness: localStorage.getItem('__igt_video_sharpness__') !== 'false',
     ghostViewOnce: localStorage.getItem('__igt_ghost_view_once__') !== 'false',
     unsendArchive: localStorage.getItem('__igt_unsend_archive__') === 'true'
   };
@@ -113,8 +111,6 @@
       Object.assign(igtV3Settings, e.detail);
       if (e.detail.ghostStory !== undefined) localStorage.setItem('__igt_ghost_story__', String(e.detail.ghostStory));
       if (e.detail.ghostDM !== undefined) localStorage.setItem('__igt_ghost_dm__', String(e.detail.ghostDM));
-      if (e.detail.adblock !== undefined) localStorage.setItem('__igt_adblock__', String(e.detail.adblock));
-      if (e.detail.videoSharpness !== undefined) localStorage.setItem('__igt_video_sharpness__', String(e.detail.videoSharpness));
             if (e.detail.ghostViewOnce !== undefined) localStorage.setItem('__igt_ghost_view_once__', String(e.detail.ghostViewOnce));
     }
   });
@@ -1345,36 +1341,6 @@
     } catch (_) {}
   }
 
-  // ÉP TẢI LUỒNG PHÂN GIẢI CAO NHẤT (1080p) TRỰC TIẾP TỪ MÁY CHỦ META
-  function forceHighestResolutionVideoVersions(obj, depth = 0) {
-    if (!obj || typeof obj !== 'object' || depth > 10) return;
-    if (Array.isArray(obj)) {
-      for (let i = 0; i < obj.length; i++) forceHighestResolutionVideoVersions(obj[i], depth + 1);
-      return;
-    }
-    if (Array.isArray(obj.video_versions) && obj.video_versions.length > 1) {
-      let best = obj.video_versions[0];
-      let bestArea = (best.width || 0) * (best.height || 0);
-      for (let i = 1; i < obj.video_versions.length; i++) {
-        const v = obj.video_versions[i];
-        const area = (v.width || 0) * (v.height || 0);
-        if (area > bestArea) {
-          bestArea = area;
-          best = v;
-        }
-      }
-      // Giữ lại duy nhất bản phân giải cao nhất để Instagram không thể hạ xuống bản mờ
-      obj.video_versions = [best];
-    }
-    const keys = Object.keys(obj);
-    for (let i = 0; i < keys.length; i++) {
-      const val = obj[keys[i]];
-      if (val && typeof val === 'object') {
-        forceHighestResolutionVideoVersions(val, depth + 1);
-      }
-    }
-  }
-
   function processPayload(json, fallbackCode = null) {
     if (!json) return;
     try {
@@ -1389,9 +1355,6 @@
       extractHighlightsFromPayload(json);
       extractUserProfileInfo(json);
       extractDirectMessagesFromPayload(json);
-      if (igtV3Settings.videoSharpness) {
-        forceHighestResolutionVideoVersions(json);
-      }
     } catch (_) {}
   }
 

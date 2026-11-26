@@ -28,8 +28,6 @@ Extension dành cho trình duyệt Chromium (Chrome, Edge, Brave, Cốc Cốc...
 ### 🛡️ 3. Tiện Ích Trải Nghiệm & Bảo Mật (V3 Drawer Menu)
 * **Xem Story Ẩn danh**: Xem Story của người khác mà không lưu lại tên trong danh sách đã xem.
 * **Đọc Tin nhắn Ẩn danh**: Đọc tin nhắn DM mà không gửi trạng thái "Đã xem" (Seen) cho đối phương.
-* **Chặn Quảng Cáo (Adblock)**: Tự động phát hiện và loại bỏ các bài viết tài trợ (Sponsored/Ads) trên Bảng tin.
-* **Làm Nét Video HD**: Tự động ép luồng phát video 1080p sắc nét và làm rõ chi tiết.
 * **Xem Avatar Full HD**: Nhấp vào ảnh đại diện của tài khoản bất kỳ để xem và tải ảnh gốc cỡ lớn.
 
 ---
@@ -68,3 +66,19 @@ Lần đầu, lệnh mở một profile Chrome phát triển riêng. Trên trang
 
 - Dùng `--if-running` để bỏ qua khi Chrome phát triển đang đóng.
 - Cả hai chế độ đều hỗ trợ `--refresh-instagram` để tải lại các tab `www.instagram.com` trong hồ sơ vừa nạp tiện ích và chạy content script mới.
+
+## Kiểm thử
+
+```powershell
+node --test tests/test_display_features.js tests/test_feed_audio.js
+node scripts/verify_codebase.js
+```
+
+Kiểm thử phát nhạc Home bằng âm thanh PCM thật trên Chrome/Edge headless (Node.js 22+, Windows):
+
+```powershell
+node tests/run_feed_audio_browser.js
+node tests/run_feed_audio_browser.js --edge
+```
+
+Bộ chạy tự mở máy chủ local và profile trình duyệt tạm, kiểm tra hai bài nhạc xen video qua nhiều lần quét DOM, rồi tự dọn sau khi chạy. Đây là fixture local, không dùng tài khoản Instagram.
