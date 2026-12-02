@@ -6,8 +6,9 @@
  * - IndexedDB Engine & Backup/Restore System
  */
 
-(function () {
+(async function () {
   'use strict';
+  await IGT_I18N.ready;
 
   // --- 0. AN TOÀN EXTENSION CONTEXT (TRÁNH LỖI INVALIDATED KHI RELOAD EXTENSION) ---
   function isExtensionValid() {
@@ -438,17 +439,14 @@
       return;
     }
 
-    const catIconUrl = safeGetURL('icons/dm_cat.gif');
-
     if (!badge) {
       badge = document.createElement('div');
       badge.id = 'igt-v3-floating-dm-badge';
       badge.className = 'igt-v3-stealth-badge igt-v3-floating-dm-badge';
-      badge.setAttribute('title', 'InstaTweaks: Chế độ Đọc tin nhắn Ẩn danh đang BẬT (Bấm để mở cài đặt)');
+      badge.setAttribute('title', (IGT_I18N.t("VI_0024")));
       badge.innerHTML = `
-        <img class="igt-v3-dm-cat-img" src="${catIconUrl}" alt="Stealth Cat" />
         <span class="igt-v3-stealth-dot"></span>
-        <span class="igt-v3-stealth-text">Ẩn danh</span>
+        <span class="igt-v3-stealth-text">${IGT_I18N.html("VI_0025")}</span>
       `;
       badge.addEventListener('click', () => openV3Drawer());
       document.body.appendChild(badge);
@@ -484,7 +482,7 @@
     if (isStory && v3Settings.ghostStory) {
       badgeText = 'Ghost Story';
     } else if (isDM && v3Settings.ghostDM) {
-      badgeText = 'Ẩn danh';
+      badgeText = (IGT_I18N.t("VI_0025"));
     }
 
     let badge = document.getElementById('igt-v3-stealth-badge');
@@ -502,16 +500,13 @@
     }
 
     // TRƯỜNG HỢP 1: TIN NHẮN TRỰC TIẾP (DIRECT MESSAGES - GHOST DM)
-    // Đưa lên thanh tiêu đề Direct theo hướng mũi tên và dùng icon chú mèo GIF động
+    // Nhãn gọn trên thanh tiêu đề Direct.
     if (isDM) {
-      const catIconUrl = safeGetURL('icons/dm_cat.gif');
-
       badge.className = 'igt-v3-stealth-badge igt-v3-dm-header';
-      badge.setAttribute('title', 'InstaTweaks: Chế độ Đọc tin nhắn Ẩn danh đang BẬT (Bấm để mở cài đặt)');
+      badge.setAttribute('title', (IGT_I18N.t("VI_0024")));
       badge.innerHTML = `
-        <img class="igt-v3-dm-cat-img" src="${catIconUrl}" alt="Stealth Cat" />
         <span class="igt-v3-stealth-dot"></span>
-        <span class="igt-v3-stealth-text">Ẩn danh</span>
+        <span class="igt-v3-stealth-text">${IGT_I18N.html("VI_0025")}</span>
       `;
 
       const targetHeader = findDirectHeaderTarget();
@@ -543,12 +538,9 @@
 
     // TRƯỜNG HỢP 2: GHOST STORY (XEM STORY ẨN DANH Ở VÙNG ĐỎ BÊN TRÁI DƯỚI LOGO INSTAGRAM)
     if (isStory) {
-      const storyCatUrl = safeGetURL('icons/story_cat.gif');
-
       badge.className = 'igt-v3-stealth-badge igt-v3-story-badge';
-      badge.setAttribute('title', 'InstaTweaks: Chế độ Xem Story Ẩn danh đang BẬT (Bấm để mở cài đặt)');
+      badge.setAttribute('title', (IGT_I18N.t("VI_0026")));
       badge.innerHTML = `
-        <img class="igt-v3-story-cat-img" src="${storyCatUrl}" alt="Ghost Story Cat" />
         <span class="igt-v3-stealth-dot"></span>
         <span class="igt-v3-stealth-text">Ghost Story</span>
       `;
@@ -564,7 +556,7 @@
     const stealthIconUrl = safeGetURL('icons/stealth.png');
 
     badge.className = 'igt-v3-stealth-badge';
-    badge.setAttribute('title', 'InstaTweaks: Chế độ Ẩn danh đang BẬT');
+    badge.setAttribute('title', (IGT_I18N.t("VI_0027")));
     badge.innerHTML = `
       <img class="igt-v3-stealth-icon-img" src="${stealthIconUrl}" alt="Stealth" />
       <span class="igt-v3-stealth-dot"></span>
@@ -697,8 +689,8 @@
   const MAX_PENDING_ARCHIVE_MEDIA = 6;
   const MAX_ARCHIVE_MEDIA_BYTES = 12 * 1024 * 1024;
   const ARCHIVE_MEDIA_LABELS = new Map([
-    ['image', 'Ảnh'], ['video', 'Video'], ['sticker', 'Sticker'], ['avatar', 'Sticker avatar'],
-    ['gif', 'GIF'], ['music', 'Nhạc'], ['audio', 'Tệp âm thanh']
+    ['image', (IGT_I18N.t("VI_0030"))], ['video', 'Video'], ['sticker', 'Sticker'], ['avatar', 'Sticker avatar'],
+    ['gif', 'GIF'], ['music', (IGT_I18N.t("VI_0031"))], ['audio', (IGT_I18N.t("VI_0032"))]
   ]);
   const ARCHIVE_MEDIA_MIMES = new Map([
     ['image', new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'])],
@@ -898,7 +890,7 @@
         const status = document.getElementById('igt-unsend-status');
         if (status) {
           status.hidden = false;
-          status.textContent = 'Không lưu được tin nhắn đã thu hồi.';
+          status.textContent = (IGT_I18N.t("VI_0033"));
         }
       }
     }
@@ -934,7 +926,7 @@
         const zoom = document.createElement('button');
         zoom.type = 'button';
         zoom.className = 'igt-unsend-zoom';
-        zoom.setAttribute('aria-label', `Phóng to ${player.alt}`);
+        zoom.setAttribute('aria-label', (IGT_I18N.t("VI_0034", player.alt)));
         zoom.addEventListener('click', () => openUnsendImage(asset.blob, player.alt));
         zoom.appendChild(player);
         container.appendChild(zoom);
@@ -942,7 +934,7 @@
         player.controls = true;
         player.preload = 'metadata';
         if (asset.type === 'video') player.playsInline = true;
-        player.setAttribute('aria-label', media.kind === 'music' && asset.type === 'audio' ? 'Đoạn nghe thử' : label);
+        player.setAttribute('aria-label', media.kind === 'music' && asset.type === 'audio' ? (IGT_I18N.t("VI_0035")) : label);
         container.appendChild(player);
       }
       player.src = url;
@@ -950,7 +942,7 @@
     }
     if (!shown || shown < media.assetCount) {
       const status = document.createElement('small');
-      status.textContent = shown ? 'Chỉ lưu được một phần nội dung đính kèm.' : 'Chưa lưu được dữ liệu đính kèm.';
+      status.textContent = shown ? (IGT_I18N.t("VI_0036")) : (IGT_I18N.t("VI_0037"));
       container.appendChild(status);
     }
   }
@@ -1017,7 +1009,7 @@
     }
     for (const participant of groups.values()) {
       participant.avatar ||= inboxAvatars.get(archiveNameKey(participant.name)) || '';
-      participant.name ||= 'Người gửi chưa rõ';
+      participant.name ||= (IGT_I18N.t("VI_0038"));
     }
     return groups;
   }
@@ -1038,9 +1030,9 @@
   }
 
   function getUnsendMessageTime(message) {
-    if (message.archiveSentAt && Number.isFinite(Number(new Date(message.archiveSentAt)))) return { value: message.archiveSentAt, label: 'Gửi lúc' };
-    if (message.timestamp && Number.isFinite(Number(new Date(message.timestamp)))) return { value: message.timestamp, label: 'Ghi nhận lúc' };
-    return { value: message.unsentAt, label: 'Thu hồi lúc' };
+    if (message.archiveSentAt && Number.isFinite(Number(new Date(message.archiveSentAt)))) return { value: message.archiveSentAt, label: (IGT_I18N.t("VI_0039")) };
+    if (message.timestamp && Number.isFinite(Number(new Date(message.timestamp)))) return { value: message.timestamp, label: (IGT_I18N.t("VI_0040")) };
+    return { value: message.unsentAt, label: (IGT_I18N.t("VI_0041")) };
   }
 
   function renderUnsendDetail(participant, focus = false) {
@@ -1052,7 +1044,7 @@
     detail.hidden = false;
     const title = document.getElementById('igt-unsend-detail-title');
     const headingAvatar = document.getElementById('igt-unsend-detail-avatar');
-    title.textContent = `Tin nhắn thu hồi của ${participant.name}`;
+    title.textContent = (IGT_I18N.t("VI_0042", participant.name));
     document.getElementById('igt-unsend-detail-clear').disabled = false;
     const version = JSON.stringify([participant.id, participant.name, participant.avatar, participant.messages.map(message => [
       message.id, message.archiveSentAt, message.archiveMedia?.assets?.map(asset => asset.blob.size)
@@ -1069,7 +1061,7 @@
       for (const [index, { message, time }] of ordered.entries()) {
         const item = document.createElement('li');
         const date = new Date(time.value);
-        const day = date.toLocaleDateString('vi-VN');
+        const day = date.toLocaleDateString(IGT_I18N.locale);
         if (day !== previousDay) {
           const separator = document.createElement('span');
           separator.className = 'igt-unsend-day';
@@ -1089,7 +1081,7 @@
         if (message.archiveMedia) renderArchiveMedia(bubble, message.archiveMedia);
         const timestamp = document.createElement('time');
         timestamp.dateTime = date.toISOString();
-        timestamp.textContent = `${time.label} ${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+        timestamp.textContent = `${time.label} ${date.toLocaleTimeString(IGT_I18N.locale, { hour: '2-digit', minute: '2-digit' })}`;
         content.appendChild(bubble);
         row.append(avatar, content);
         item.append(row, timestamp);
@@ -1124,7 +1116,7 @@
     clear.disabled = true;
     if (!list.children.length) {
       status.hidden = false;
-      status.textContent = 'Đang tải…';
+      status.textContent = (IGT_I18N.t("VI_0043"));
     }
     const messages = await dbReadUnsentMessages(scope);
     if (version !== archiveRenderVersion || routeId !== getArchiveThreadId() || scope.accountId !== getArchiveAccountId() ||
@@ -1134,11 +1126,11 @@
       archiveParticipants.clear();
       closeUnsendDetail();
       status.hidden = false;
-      status.textContent = scope.accountId ? 'Không đọc được lịch sử.' : 'Đăng nhập Instagram để xem lịch sử.';
+      status.textContent = scope.accountId ? (IGT_I18N.t("VI_0044")) : (IGT_I18N.t("VI_0045"));
       return;
     }
     messages.sort((a, b) => b.unsentAt - a.unsentAt);
-    status.textContent = messages.length ? `${messages.length} tin nhắn đã lưu.` : 'Chưa có tin nhắn nào bị thu hồi gần đây';
+    status.textContent = messages.length ? (IGT_I18N.t("VI_0046", messages.length)) : (IGT_I18N.t("VI_0047"));
     status.hidden = messages.length > 0;
     clear.disabled = messages.length === 0;
     archiveParticipants = groupUnsendParticipants(messages);
@@ -1161,7 +1153,7 @@
       const arrow = document.createElement('span');
       arrow.className = 'igt-unsend-person-arrow';
       arrow.setAttribute('aria-hidden', 'true');
-      button.setAttribute('aria-label', `${participant.name}, ${count.textContent} tin nhắn thu hồi`);
+      button.setAttribute('aria-label', (IGT_I18N.t("VI_0048", participant.name, count.textContent)));
       button.append(createUnsendAvatar(participant), name, count, arrow);
       button.addEventListener('click', () => renderUnsendDetail(participant, true));
       item.appendChild(button);
@@ -1178,8 +1170,8 @@
     const scope = getArchiveScope();
     if (!scope.accountId || scope.accountId !== displayedArchiveAccountId) return;
     const prompt = participant
-      ? `Xóa tất cả bản sao tin nhắn thu hồi của ${participant.name} khỏi trình duyệt?`
-      : 'Xóa tất cả bản sao tin nhắn thu hồi khỏi trình duyệt?';
+      ? (IGT_I18N.t("VI_0049", participant.name))
+      : (IGT_I18N.t("VI_0050"));
     if (!confirm(prompt)) return;
     const ids = participant ? new Set(participant.messages.map(message => message.id)) : null;
     button.disabled = true;
@@ -1189,7 +1181,7 @@
     if (!cleared) {
       const status = document.getElementById('igt-unsend-status');
       status.hidden = false;
-      status.textContent = 'Không xóa được lịch sử.';
+      status.textContent = (IGT_I18N.t("VI_0051"));
     }
   }
 
@@ -1213,17 +1205,17 @@
         <div class="igt-v3-vo-header">
           <div style="display: flex; align-items: center; gap: 8px;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            <span style="font-weight: 700; font-size: 15px; color: #fff;">Phương tiện Xem 1 Lần (Khôi phục bởi InstaTweaks)</span>
+            <span style="font-weight: 700; font-size: 15px; color: #fff;">${IGT_I18N.html("VI_0053")}</span>
           </div>
-          <button id="igt-vo-close-btn" class="igt-v3-unsend-close-btn" title="Đóng">✕</button>
+          <button id="igt-vo-close-btn" class="igt-v3-unsend-close-btn" title="${IGT_I18N.html("VI_0052")}">✕</button>
         </div>
         <div class="igt-v3-vo-body" style="padding: 18px; text-align: center;">
           ${mediaItem.mediaType === 'video' ? `
             <video src="${mediaItem.mediaUrl}" controls autoplay style="max-width: 100%; max-height: 70vh; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.6);"></video>
-            <div style="margin-top: 14px;"><a href="${mediaItem.mediaUrl}" target="_blank" download="view_once_video.mp4" class="igt-v3-download-link" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600;">⬇️ Tải video gốc</a></div>
+            <div style="margin-top: 14px;"><a href="${mediaItem.mediaUrl}" target="_blank" download="view_once_video.mp4" class="igt-v3-download-link" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600;">${IGT_I18N.html("VI_0054")}</a></div>
           ` : `
-            <img src="${mediaItem.mediaUrl}" style="max-width: 100%; max-height: 70vh; border-radius: 12px; object-fit: contain; box-shadow: 0 8px 30px rgba(0,0,0,0.6);" alt="Ảnh tự hủy" />
-            <div style="margin-top: 14px;"><a href="${mediaItem.mediaUrl}" target="_blank" download="view_once_photo.jpg" class="igt-v3-download-link" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600;">⬇️ Tải ảnh gốc</a></div>
+            <img src="${mediaItem.mediaUrl}" style="max-width: 100%; max-height: 70vh; border-radius: 12px; object-fit: contain; box-shadow: 0 8px 30px rgba(0,0,0,0.6);" alt="${IGT_I18N.html("VI_0055")}" />
+            <div style="margin-top: 14px;"><a href="${mediaItem.mediaUrl}" target="_blank" download="view_once_photo.jpg" class="igt-v3-download-link" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600;">${IGT_I18N.html("VI_0056")}</a></div>
           `}
         </div>
       </div>
@@ -1277,7 +1269,7 @@
               const btn = document.createElement('button');
               btn.type = 'button';
               btn.className = 'igt-v3-view-once-pill';
-              btn.innerHTML = `<span>👁️ Mở ${matchedItem.mediaType === 'video' ? 'video' : 'ảnh'} tự hủy (InstaTweaks)</span>`;
+              btn.innerHTML = `<span>${IGT_I18N.html("VI_0057", matchedItem.mediaType === 'video' ? 'video' : (IGT_I18N.t("VI_0058")))}</span>`;
               btn.onclick = (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -1439,7 +1431,7 @@
     if (!username) {
       return {
         username: '',
-        fullName: 'Ảnh đại diện',
+        fullName: (IGT_I18N.t("VI_0059")),
         hdUrl: fallbackUrl || '',
         isVerified: false
       };
@@ -1542,10 +1534,10 @@
           return {
             isHighlight: true,
             highlightId: highlightId,
-            highlightTitle: highlightTitle || 'Tin nổi bật',
+            highlightTitle: highlightTitle || (IGT_I18N.t("VI_0060")),
             ownerUsername: profileUsername,
             username: profileUsername,
-            fullName: highlightTitle ? `Tin nổi bật: ${highlightTitle}` : 'Ảnh bìa Tin nổi bật',
+            fullName: highlightTitle ? (IGT_I18N.t("VI_0061", highlightTitle)) : (IGT_I18N.t("VI_0062")),
             imgUrl: src,
             imgEl: hImg
           };
@@ -1608,7 +1600,7 @@
     }
     currentTargetInfo = info;
 
-    const labelText = info.isHighlight ? 'Xem ảnh bìa' : 'Xem ảnh';
+    const labelText = info.isHighlight ? (IGT_I18N.t("VI_0063")) : (IGT_I18N.t("VI_0064"));
 
     if (!activeHoverPopover) {
       activeHoverPopover = document.createElement('div');
@@ -1696,16 +1688,16 @@
     const initialSrc = info.imgUrl;
     let initialName = '';
     let initialUser = '';
-    let downloadBtnText = 'Tải ảnh Full HD';
+    let downloadBtnText = (IGT_I18N.t("VI_0065"));
 
     if (info.isHighlight) {
-      initialName = escapeHtml(info.fullName || 'Ảnh bìa Tin nổi bật');
-      initialUser = info.ownerUsername ? `@${escapeHtml(info.ownerUsername)} • Tin nổi bật` : 'Instagram Highlight';
-      downloadBtnText = 'Tải ảnh bìa Highlight';
+      initialName = escapeHtml(info.fullName || (IGT_I18N.t("VI_0062")));
+      initialUser = info.ownerUsername ? (IGT_I18N.t("VI_0066", escapeHtml(info.ownerUsername))) : 'Instagram Highlight';
+      downloadBtnText = (IGT_I18N.t("VI_0067"));
     } else {
       initialUser = info.username ? `@${escapeHtml(info.username)}` : '';
-      initialName = info.fullName ? escapeHtml(info.fullName) : (initialUser || 'Ảnh đại diện');
-      downloadBtnText = 'Tải ảnh Full HD';
+      initialName = info.fullName ? escapeHtml(info.fullName) : (initialUser || (IGT_I18N.t("VI_0059")));
+      downloadBtnText = (IGT_I18N.t("VI_0065"));
     }
 
     modal.innerHTML = `
@@ -1722,20 +1714,20 @@
               <span id="igt-hd-modal-username" class="igt-hd-modal-username">${initialUser}</span>
             </div>
           </div>
-          <button type="button" id="igt-hd-close-btn" class="igt-hd-close-btn" title="Đóng (ESC)">✕</button>
+          <button type="button" id="igt-hd-close-btn" class="igt-hd-close-btn" title="${IGT_I18N.html("VI_0068")}">✕</button>
         </div>
 
         <!-- Main Image Area (Luôn bo tròn) -->
         <div class="igt-hd-avatar-body">
           <div class="igt-hd-avatar-img-wrap">
             <div id="igt-hd-img-spinner" class="igt-hd-center-spinner"></div>
-            <img id="igt-hd-modal-img" class="igt-hd-modal-img" src="${initialSrc}" alt="Ảnh xem phóng to" />
+            <img id="igt-hd-modal-img" class="igt-hd-modal-img" src="${initialSrc}" alt="${IGT_I18N.html("VI_0069")}" />
           </div>
         </div>
 
         <!-- Footer / Action Bar (Màu xanh IG) -->
         <div class="igt-hd-avatar-footer">
-          <button type="button" id="igt-hd-btn-download" class="igt-hd-action-btn primary" title="Tải ảnh gốc về máy">
+          <button type="button" id="igt-hd-btn-download" class="igt-hd-action-btn primary" title="${IGT_I18N.html("VI_0070")}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             <span>${downloadBtnText}</span>
           </button>
@@ -2775,7 +2767,7 @@
       btn.className = 'igt-v3-nav-item';
       btn.setAttribute('role', 'button');
       btn.setAttribute('tabindex', '0');
-      btn.setAttribute('title', 'Mở InstaTweaks v3.1');
+      btn.setAttribute('title', (IGT_I18N.t("VI_0092")));
       btn.innerHTML = `
         <div class="igt-v3-icon-box">
           <img class="igt-v3-ghost-icon" src="${ghostIconUrl}" alt="InstaTweaks v3" />
@@ -2890,7 +2882,7 @@
             <span class="igt-v3-phase-pill">v3.2.0</span>
           </h2>
         </div>
-        <button id="igt-v3-close-btn" class="igt-v3-close-btn" title="Đóng" aria-label="Đóng cài đặt">✕</button>
+        <button id="igt-v3-close-btn" class="igt-v3-close-btn" title="${IGT_I18N.html("VI_0052")}" aria-label="${IGT_I18N.html("VI_0093")}">✕</button>
       </div>
 
       <!-- Scrollable Body -->
@@ -2932,26 +2924,26 @@
         -->
 
         <section class="igt-v3-section-group" aria-labelledby="igt-privacy-heading">
-          <h3 class="igt-v3-section-title" id="igt-privacy-heading">Chế độ ẩn danh</h3>
+          <h3 class="igt-v3-section-title" id="igt-privacy-heading">${IGT_I18N.html("VI_0097")}</h3>
           <div class="igt-v3-section">
             <div class="igt-v3-grid-row">
               <div class="igt-v3-feature-col">
                 <div class="igt-v3-feat-left">
-                  <label for="igt-toggle-ghost-story" class="igt-v3-feat-name">Xem Story ẩn danh</label>
-                  <span class="igt-v3-feat-desc" id="igt-story-desc">Không hiển thị tên trong danh sách người xem</span>
+                  <label for="igt-toggle-ghost-story" class="igt-v3-feat-name">${IGT_I18N.html("VI_0094")}</label>
+                  <span class="igt-v3-feat-desc" id="igt-story-desc">${IGT_I18N.html("VI_0098")}</span>
                 </div>
                 <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-ghost-story" aria-label="Xem Story ẩn danh" aria-describedby="igt-story-desc" ${v3Settings.ghostStory ? 'checked' : ''} />
+                  <input type="checkbox" id="igt-toggle-ghost-story" aria-label="${IGT_I18N.html("VI_0094")}" aria-describedby="igt-story-desc" ${v3Settings.ghostStory ? 'checked' : ''} />
                   <span class="igt-v3-slider"></span>
                 </label>
               </div>
               <div class="igt-v3-feature-col">
                 <div class="igt-v3-feat-left">
-                  <label for="igt-toggle-ghost-dm" class="igt-v3-feat-name">Đọc tin nhắn ẩn danh</label>
-                  <span class="igt-v3-feat-desc" id="igt-dm-desc">Ẩn trạng thái "Đã xem" (Seen) khi mở chat</span>
+                  <label for="igt-toggle-ghost-dm" class="igt-v3-feat-name">${IGT_I18N.html("VI_0095")}</label>
+                  <span class="igt-v3-feat-desc" id="igt-dm-desc">${IGT_I18N.html("VI_0099")}</span>
                 </div>
                 <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-ghost-dm" aria-label="Đọc tin nhắn ẩn danh" aria-describedby="igt-dm-desc" ${v3Settings.ghostDM ? 'checked' : ''} />
+                  <input type="checkbox" id="igt-toggle-ghost-dm" aria-label="${IGT_I18N.html("VI_0095")}" aria-describedby="igt-dm-desc" ${v3Settings.ghostDM ? 'checked' : ''} />
                   <span class="igt-v3-slider"></span>
                 </label>
               </div>
@@ -2960,14 +2952,14 @@
         </section>
 
         <section class="igt-v3-section-group" aria-labelledby="igt-unsend-heading">
-          <h3 class="igt-v3-section-title" id="igt-unsend-heading" tabindex="-1">Tin nhắn đã thu hồi</h3>
+          <h3 class="igt-v3-section-title" id="igt-unsend-heading" tabindex="-1">${IGT_I18N.html("VI_0100")}</h3>
           <div class="igt-v3-section" id="igt-unsend-history">
             <div class="igt-unsend-toolbar">
               <label>
                 <input type="checkbox" id="igt-toggle-unsend-archive" ${v3Settings.unsendArchive ? 'checked' : ''} />
-                <span>Tự động lưu tin nhắn & ảnh</span>
+                <span>${IGT_I18N.html("VI_0101")}</span>
               </label>
-              <button type="button" class="igt-unsend-clear" id="igt-unsend-clear" disabled>Xóa tất cả</button>
+              <button type="button" class="igt-unsend-clear" id="igt-unsend-clear" disabled>${IGT_I18N.html("VI_0102")}</button>
             </div>
             <p id="igt-unsend-status" role="status"></p>
             <ul id="igt-unsend-list"></ul>
@@ -2975,18 +2967,38 @@
         </section>
 
         <section class="igt-v3-section-group" aria-labelledby="igt-display-heading">
-          <h3 class="igt-v3-section-title" id="igt-display-heading">Hiển thị & Tải xuống</h3>
+          <h3 class="igt-v3-section-title" id="igt-display-heading">${IGT_I18N.html("VI_0103")}</h3>
           <div class="igt-v3-section">
             <div class="igt-v3-grid-row">
               <div class="igt-v3-feature-col">
                 <div class="igt-v3-feat-left">
-                  <label for="igt-toggle-hd-avatar" class="igt-v3-feat-name">Xem & Phóng to Avatar (AVT)</label>
-                  <span class="igt-v3-feat-desc" id="igt-avatar-desc">Nhấp đúp hoặc Alt + click ảnh đại diện để xem full HD</span>
+                  <label for="igt-toggle-hd-avatar" class="igt-v3-feat-name">${IGT_I18N.html("VI_0104")}</label>
+                  <span class="igt-v3-feat-desc" id="igt-avatar-desc">${IGT_I18N.html("VI_0105")}</span>
                 </div>
                 <label class="igt-v3-switch">
-                  <input type="checkbox" id="igt-toggle-hd-avatar" aria-label="Xem & Phóng to Avatar" aria-describedby="igt-avatar-desc" ${v3Settings.hdAvatar ? 'checked' : ''} />
+                  <input type="checkbox" id="igt-toggle-hd-avatar" aria-label="${IGT_I18N.html("VI_0096")}" aria-describedby="igt-avatar-desc" ${v3Settings.hdAvatar ? 'checked' : ''} />
                   <span class="igt-v3-slider"></span>
                 </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="igt-v3-section-group" aria-labelledby="igt-language-label">
+          <div class="igt-v3-section">
+            <div class="igt-v3-grid-row">
+              <div class="igt-v3-feature-col igt-language-row">
+                <div class="igt-v3-feat-left">
+                  <label id="igt-language-label" for="igt-language-select" class="igt-v3-feat-name">${IGT_I18N.html('languageLabel')}</label>
+                  <span id="igt-language-hint" class="igt-v3-feat-desc">${IGT_I18N.html('languageReloadHint')}</span>
+                </div>
+                <div class="igt-language-control">
+                  <select id="igt-language-select" aria-describedby="igt-language-hint">
+                    <option value="vi" lang="vi" ${IGT_I18N.language === 'vi' ? 'selected' : ''}>Tiếng Việt</option>
+                    <option value="en" lang="en" ${IGT_I18N.language === 'en' ? 'selected' : ''}>English</option>
+                  </select>
+                  <svg class="igt-language-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+                </div>
               </div>
             </div>
           </div>
@@ -3060,17 +3072,17 @@
       <header class="igt-unsend-detail-header">
         <span id="igt-unsend-detail-avatar"></span>
         <h2 id="igt-unsend-detail-title"></h2>
-        <button id="igt-unsend-detail-clear" class="igt-unsend-clear" type="button">Xóa tất cả</button>
-        <button id="igt-unsend-detail-close" type="button" aria-label="Đóng lịch sử tin nhắn">✕</button>
+        <button id="igt-unsend-detail-clear" class="igt-unsend-clear" type="button">${IGT_I18N.html("VI_0102")}</button>
+        <button id="igt-unsend-detail-close" type="button" aria-label="${IGT_I18N.html("VI_0106")}">✕</button>
       </header>
-      <ol id="igt-unsend-messages" tabindex="0" aria-label="Tin nhắn đã thu hồi"></ol>
+      <ol id="igt-unsend-messages" tabindex="0" aria-label="${IGT_I18N.html("VI_0100")}"></ol>
     `;
     document.body.appendChild(unsendDetail);
     const unsendPreview = document.createElement('dialog');
     unsendPreview.id = 'igt-unsend-preview';
-    unsendPreview.setAttribute('aria-label', 'Ảnh đã thu hồi phóng to');
+    unsendPreview.setAttribute('aria-label', (IGT_I18N.t("VI_0107")));
     unsendPreview.innerHTML = `
-      <form method="dialog"><button type="submit" aria-label="Đóng ảnh phóng to" autofocus>✕</button></form>
+      <form method="dialog"><button type="submit" aria-label="${IGT_I18N.html("VI_0108")}" autofocus>✕</button></form>
       <img alt="">
     `;
     document.body.appendChild(unsendPreview);
@@ -3081,6 +3093,18 @@
   }
 
   function setupDrawerEventListeners() {
+    const languageSelect = document.getElementById('igt-language-select');
+    languageSelect.addEventListener('change', async () => {
+      languageSelect.disabled = true;
+      try {
+        await IGT_I18N.setLanguage(languageSelect.value);
+        window.location.reload();
+      } catch (_) {
+        languageSelect.value = IGT_I18N.language;
+        languageSelect.disabled = false;
+        alert(IGT_I18N.t('languageSaveError'));
+      }
+    });
     const closeBtn = document.getElementById('igt-v3-close-btn');
     if (closeBtn) closeBtn.addEventListener('click', closeV3Drawer);
 
@@ -5019,7 +5043,7 @@
 
   function toggleV3Drawer() {
     if (!isExtensionValid()) {
-      alert('Tiện ích InstaTweaks vừa được cập nhật lại trong Chrome.\nVui lòng nhấn F5 (Tải lại trang) để tiếp tục!');
+      alert((IGT_I18N.t("VI_0287")));
       return;
     }
     createDrawerDOM();
@@ -5032,7 +5056,7 @@
 
   function openV3Drawer() {
     if (!isExtensionValid()) {
-      alert('Tiện ích InstaTweaks vừa được cập nhật lại trong Chrome.\nVui lòng nhấn F5 (Tải lại trang) để tiếp tục!');
+      alert((IGT_I18N.t("VI_0287")));
       return;
     }
     createDrawerDOM();
@@ -5213,8 +5237,8 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', () => { IGT_I18N.ready.then(init); });
   } else {
-    init();
+    IGT_I18N.ready.then(init);
   }
 })();

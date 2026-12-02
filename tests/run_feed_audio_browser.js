@@ -64,15 +64,21 @@ async function run() {
       pending.set(id, { resolve, reject, timer }); ws.send(JSON.stringify({ id, method, params }));
     });
     const version = await call('Browser.getVersion');
-    await call('Page.navigate', { url: origin + '/tests/test_feed_audio.html' });
+    const i18n = process.argv.includes('--i18n');
+    const unsend = process.argv.includes('--unsend');
+    const fixture = i18n ? 'test_i18n.html' : unsend ? 'test_unsend.html' : 'test_feed_audio.html';
+    await call('Page.navigate', { url: origin + '/tests/' + fixture });
     let result;
     for (let i = 0; i < 400; i++) {
-      const reply = await call('Runtime.evaluate', { expression: 'window.feedAudioTestResult', returnByValue: true });
+      const expression = i18n ? 'window.i18nTestResult' : unsend
+        ? `(() => { const el = document.querySelector('#results'); if (!el?.dataset.result) return null; const output = el.textContent.split('\\n'); return { passed: output.filter(line => line.startsWith('PASS')).length, failed: el.dataset.result === 'fail' ? 1 : 0, output }; })()`
+        : 'window.feedAudioTestResult';
+      const reply = await call('Runtime.evaluate', { expression, returnByValue: true });
       result = reply.result.value;
       if (result) break;
       await delay(100);
     }
-    if (!result) throw Error('Audio fixture did not finish');
+    if (!result) throw Error('Browser fixture did not finish');
     console.log(JSON.stringify({ browser: version.product, ...result }, null, 2));
     if (result.failed) process.exitCode = 1;
     await call('Browser.close').catch(() => {});

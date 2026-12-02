@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>InstaTweaks language integration test</title>
+<link rel="stylesheet" href="/styles/v3_sidebar.css">
+<link rel="stylesheet" href="/styles/player.css">
+<body>
+  <main><p id="user-content">Xem Story ẩn danh — tin nhắn của người dùng</p></main>
+  <pre id="results">Running…</pre>
+  <script>
+    const fixtureUrl = '/tests/test_i18n.html';
+    const secondPhase = sessionStorage.getItem('i18n-test-phase') === 'vi';
+    if (!secondPhase) localStorage.removeItem('__igt_language__');
+    history.replaceState(null, '', '/direct/t/123456/');
+    const fixtureErrors = [];
+    window.addEventListener('error', event => fixtureErrors.push(event.message));
+    window.addEventListener('unhandledrejection', event => fixtureErrors.push(String(event.reason)));
+    const storageListeners = [];
+    Object.assign(window.chrome ??= {}, {
+      runtime: { id: 'i18n-test', getURL: path => '/' + path, onMessage: { addListener() {} }, sendMessage: async () => null },
+      storage: {
+        local: {
+          get: async (keys, callback) => {
+            const values = { igt_language: localStorage.getItem('__igt_language__') };
+            callback?.(values);
+            return values;
+          },
+          set: async values => {
+            if (values.igt_language) {
+              localStorage.setItem('__igt_language__', values.igt_language);
+              storageListeners.forEach(listener => listener({ igt_language: { newValue: values.igt_language } }, 'local'));
+            }
+          }
+        },
+        onChanged: { addListener: listener => storageListeners.push(listener) }
+      }
+    });
+  </script>
+  <script src="/scripts/i18n_messages.js"></script>
+  <script src="/scripts/i18n.js"></script>
+  <script src="/scripts/v3_core.js"></script>
+  <script src="/scripts/content.js"></script>
+  <script>
+    window.addEventListener('load', async () => {
+      const output = secondPhase ? JSON.parse(sessionStorage.getItem('i18n-test-output')) : [];
+      const check = (condition, label) => { if (!condition) throw new Error(label); output.push('PASS ' + label); };
+      try {
+        await IGT_I18N.ready;
+        for (let i = 0; i < 100 && !document.querySelector('#igt-language-select'); i++) await new Promise(resolve => setTimeout(resolve, 20));
+        const select = document.querySelector('#igt-language-select');
+        check(!!select, 'language select is created');
+        check(select.options.length === 2 && select.options[0].value === 'vi' && select.options[1].value === 'en', 'both supported languages are available');
+        const expected = secondPhase ? 'vi' : 'en';
+        check(select.value === expected && IGT_I18N.language === expected, 'correct initial language: ' + expected);
+        check(document.querySelector('#igt-privacy-heading').textContent === (secondPhase ? 'Chế độ ẩn danh' : 'Anonymous mode'), 'privacy heading translated');
+        check(document.querySelector('label[for="igt-toggle-ghost-story"]').textContent === (secondPhase ? 'Xem Story ẩn danh' : 'View Stories anonymously'), 'Story label translated');
+        check(document.querySelector('#igt-dm-desc').textContent === (secondPhase ? 'Ẩn trạng thái "Đã xem" (Seen) khi mở chat' : 'Hide the "Seen" status when opening a chat'), 'quotes render correctly in translated HTML');
+        check(document.querySelector('#igt-toggle-ghost-dm').getAttribute('aria-label') === (secondPhase ? 'Đọc tin nhắn ẩn danh' : 'Read messages anonymously'), 'accessible control labels translated');
+        check(document.querySelector('#user-content').textContent === 'Xem Story ẩn danh — tin nhắn của người dùng', 'user content stays unchanged');
+        check(!document.querySelector('#igt-studio-open-story') && !document.querySelector('#igt-wl-search-input'), 'hidden features stay hidden');
+        const panel = document.querySelector('#igt-v3-drawer-panel');
+        panel.classList.add('igt-open');
+        const row = select.closest('section');
+        const display = document.querySelector('#igt-display-heading').closest('section');
+        check(display.nextElementSibling === row, 'language row follows display settings');
+        check(select.getBoundingClientRect().width > 0 && row.scrollWidth <= panel.clientWidth, 'language select fits the drawer');
+        check(fixtureErrors.length === 0, 'no browser runtime errors');
+        if (!secondPhase) {
+          sessionStorage.setItem('i18n-test-output', JSON.stringify(output));
+          sessionStorage.setItem('i18n-test-phase', 'vi');
+          history.replaceState(null, '', fixtureUrl);
+          select.value = 'vi';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          return;
+        }
+        window.i18nTestResult = { passed: output.length, failed: 0, output };
+      } catch (error) {
+        window.i18nTestResult = { passed: output.length, failed: 1, error: error.message, runtimeErrors: fixtureErrors, output };
+      }
+      document.querySelector('#results').textContent = JSON.stringify(window.i18nTestResult, null, 2);
+    });
+  </script>
+</body>
+</html>

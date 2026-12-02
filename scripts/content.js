@@ -19,8 +19,9 @@
  *    - Núm trượt tròn phát sáng khi hover, hiển thị tooltip thời gian khi rê chuột, đồng bộ thời gian chạy mượt mà.
  */
 
-(function () {
+(async function () {
   'use strict';
+  await IGT_I18N.ready;
 
   const tracksByCode = new Map();
   const noAudioSet = new Set();
@@ -572,7 +573,7 @@
       }
       const blob = await res.blob();
       if (blob.size < 50000) {
-        throw new Error('Blob file quá nhỏ, không phải video hợp lệ: ' + blob.size);
+        throw new Error((IGT_I18N.t("VI_0288") + " ") + blob.size);
       }
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -876,16 +877,16 @@
     overlay.innerHTML = `
       <div class="ig-download-dialog" role="dialog" aria-modal="true">
         <div class="ig-download-dialog-header">
-          <span class="ig-dl-title">Tải bài viết (${items.length} tệp)</span>
-          <button class="ig-dl-close-btn" type="button" title="Đóng">&times;</button>
+          <span class="ig-dl-title">${IGT_I18N.html("VI_0289", items.length)}</span>
+          <button class="ig-dl-close-btn" type="button" title="${IGT_I18N.html("VI_0052")}">&times;</button>
         </div>
-        <div class="ig-download-dialog-desc">Bài viết có nhiều ảnh/video. Bạn muốn tải theo hình thức nào?</div>
+        <div class="ig-download-dialog-desc">${IGT_I18N.html("VI_0290")}</div>
         <div class="ig-download-dialog-actions">
           <button class="ig-dl-choice-btn btn-zip" type="button">
             <img src="${zipIconUrl}" class="ig-choice-zip-icon" alt="ZIP">
             <div class="ig-choice-info">
-              <strong>Nén thành 1 file .ZIP (Khuyên dùng)</strong>
-              <small>Gọn gàng trong 1 tệp, không bị trình duyệt chặn</small>
+              <strong>${IGT_I18N.html("VI_0291")}</strong>
+              <small>${IGT_I18N.html("VI_0292")}</small>
             </div>
           </button>
           <button class="ig-dl-choice-btn btn-individual" type="button">
@@ -893,8 +894,8 @@
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
             </svg>
             <div class="ig-choice-info">
-              <strong>Tải từng file riêng lẻ</strong>
-              <small>Tải lần lượt từng ảnh/video (.jpg, .mp4)</small>
+              <strong>${IGT_I18N.html("VI_0293")}</strong>
+              <small>${IGT_I18N.html("VI_0294")}</small>
             </div>
           </button>
         </div>
@@ -1196,7 +1197,7 @@
     bar.setAttribute('data-ig-shortcode', postShortcode);
 
     bar.innerHTML = `
-      <button class="ig-feed-download-btn" type="button" title="Tải toàn bộ bài viết (ảnh & video)">
+      <button class="ig-feed-download-btn" type="button" title="${IGT_I18N.html("VI_0295")}">
         ${SVG_DOWNLOAD}
       </button>
       <div class="ig-feed-bar-left">
@@ -1210,14 +1211,14 @@
         </div>
         <div class="ig-feed-content-area">
           <div class="ig-feed-loading-text">
-            ${SVG_SPINNER} <span>Đang tải âm thanh...</span>
+            ${SVG_SPINNER} <span>${IGT_I18N.html("VI_0298")}</span>
           </div>
         </div>
       </div>
-      <button class="ig-feed-speaker-btn" type="button" title="Phát nhạc" disabled>
+      <button class="ig-feed-speaker-btn" type="button" title="${IGT_I18N.html("VI_0296")}" disabled>
         ${SVG_SPEAKER_MUTED}
       </button>
-      <div class="ig-progress-track" style="display: none;" title="Kéo hoặc bấm để tua nhạc">
+      <div class="ig-progress-track" style="display: none;" title="${IGT_I18N.html("VI_0297")}">
         <div class="ig-progress-fill"></div>
         <div class="ig-progress-thumb"></div>
         <div class="ig-progress-tooltip">0:00</div>
@@ -1292,7 +1293,7 @@
       } else if (state === 'no-music') {
         contentArea.innerHTML = `
           <div class="ig-feed-no-music-text">
-            <span>Bài viết không có nhạc</span>
+            <span>${IGT_I18N.html("VI_0299")}</span>
           </div>
         `;
         speakerBtn.setAttribute('disabled', 'true');
@@ -1953,7 +1954,7 @@
     video._controllerEl = controller;
 
     controller.innerHTML = `
-      <div class="ig-vctl-progress-container" title="Kéo hoặc bấm để tua video">
+      <div class="ig-vctl-progress-container" title="${IGT_I18N.html("VI_0300")}">
         <div class="ig-vctl-progress-track">
           <div class="ig-vctl-progress-buffer"></div>
           <div class="ig-vctl-progress-hover"></div>
@@ -1964,17 +1965,17 @@
       </div>
       <div class="ig-vctl-row">
         <div class="ig-vctl-left">
-          <button class="ig-vctl-btn ig-vctl-play-btn" type="button" title="Phát / Tạm dừng (Space)">
+          <button class="ig-vctl-btn ig-vctl-play-btn" type="button" title="${IGT_I18N.html("VI_0301")}">
             ${video.paused ? SVG_PLAY : SVG_PAUSE}
           </button>
-          <button class="ig-vctl-btn ig-vctl-rewind-btn" type="button" title="Tua lùi 5 giây (←)">
+          <button class="ig-vctl-btn ig-vctl-rewind-btn" type="button" title="${IGT_I18N.html("VI_0302")}">
             ${SVG_REWIND_5}
           </button>
-          <button class="ig-vctl-btn ig-vctl-forward-btn" type="button" title="Tua tới 5 giây (→)">
+          <button class="ig-vctl-btn ig-vctl-forward-btn" type="button" title="${IGT_I18N.html("VI_0303")}">
             ${SVG_FORWARD_5}
           </button>
           <div class="ig-vctl-vol-group">
-            <button class="ig-vctl-btn ig-vctl-vol-btn" type="button" title="Bật / Tắt tiếng (M)">
+            <button class="ig-vctl-btn ig-vctl-vol-btn" type="button" title="${IGT_I18N.html("VI_0304")}">
               ${(video.muted || video.volume === 0) ? SVG_SPEAKER_MUTED : SVG_SPEAKER_ON}
             </button>
             <div class="ig-vctl-vol-slider-wrap">
@@ -1988,13 +1989,13 @@
           </div>
         </div>
         <div class="ig-vctl-right">
-          <select class="ig-vctl-speed-select" title="Tốc độ phát video">
+          <select class="ig-vctl-speed-select" title="${IGT_I18N.html("VI_0305")}">
             ${SPEED_OPTIONS.map(spd => `<option value="${spd}" ${(video.playbackRate || 1) === spd ? 'selected' : ''}>${spd}x</option>`).join('')}
           </select>
-          <button class="ig-vctl-btn ig-vctl-fullscreen-btn" type="button" title="Toàn màn hình">
+          <button class="ig-vctl-btn ig-vctl-fullscreen-btn" type="button" title="${IGT_I18N.html("VI_0306")}">
             ${SVG_FULLSCREEN}
           </button>
-          <button class="ig-vctl-btn ig-vctl-dl-btn" type="button" title="Tải video này về máy">
+          <button class="ig-vctl-btn ig-vctl-dl-btn" type="button" title="${IGT_I18N.html("VI_0307")}">
             ${SVG_DOWNLOAD}
           </button>
         </div>
@@ -2598,7 +2599,7 @@
     document.querySelectorAll('.ig-vctl-fullscreen-btn').forEach(btn => {
       const isFs = Boolean(fsEl && (fsEl.contains(btn) || btn.closest(fsEl.tagName)));
       btn.innerHTML = isFs ? SVG_FULLSCREEN_EXIT : SVG_FULLSCREEN;
-      btn.title = isFs ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình';
+      btn.title = isFs ? (IGT_I18N.t("VI_0308")) : (IGT_I18N.t("VI_0306"));
     });
     if (fsEl && fsEl.getAttribute('data-ig-vctl-container') === 'true') {
       const vid = fsEl.querySelector('video');
@@ -2778,7 +2779,7 @@
     if (!topBar) {
       topBar = document.createElement('div');
       topBar.className = 'ig-story-top-progress-bar';
-      topBar.title = 'Kéo hoặc bấm để tua Story';
+      topBar.title = (IGT_I18N.t("VI_0309"));
       topBar.innerHTML = `
         <div class="ig-story-top-track">
           <div class="ig-story-top-hover"></div>
@@ -3637,7 +3638,7 @@
     const btn = document.createElement('button');
     btn.className = 'ig-story-download-btn';
     btn.type = 'button';
-    btn.title = 'Tải Story này (ảnh/video)';
+    btn.title = (IGT_I18N.t("VI_0310"));
     btn.innerHTML = SVG_DOWNLOAD;
 
     btn.addEventListener('click', async (e) => {
@@ -3757,14 +3758,14 @@
     btn.className = 'ig-profile-download-btn';
     btn.type = 'button';
     btn._igUsername = username;
-    btn.title = `Tải toàn bộ nội dung profile @${username} (ảnh, video, story, highlights)`;
+    btn.title = (IGT_I18N.t("VI_0311", username));
     btn.innerHTML = `
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
         <polyline points="7 10 12 15 17 10"></polyline>
         <line x1="12" y1="15" x2="12" y2="3"></line>
       </svg>
-      <span class="ig-profile-btn-text">Tải Profile</span>
+      <span class="ig-profile-btn-text">${IGT_I18N.html("VI_0312")}</span>
     `;
 
     btn.addEventListener('click', (e) => {
@@ -3772,13 +3773,13 @@
       e.stopPropagation();
       try {
         if (typeof chrome !== 'undefined' && !chrome.runtime?.id) {
-          alert('Tiện ích InstaTweaks vừa được cập nhật lại trong Chrome.\nVui lòng nhấn F5 (Tải lại trang) để tiếp tục!');
+          alert((IGT_I18N.t("VI_0287")));
           return;
         }
         openProfileDownloadDialog(username);
       } catch (err) {
         if (String(err?.message || '').includes('Extension context invalidated')) {
-          alert('Tiện ích InstaTweaks vừa được cập nhật lại trong Chrome.\nVui lòng nhấn F5 (Tải lại trang) để tiếp tục!');
+          alert((IGT_I18N.t("VI_0287")));
           return;
         }
         console.error('[InstaTweaks] Lỗi khi mở hộp thoại:', err);
@@ -3845,20 +3846,20 @@
             ${avatarSrc ? `<img class="ig-profile-header-avatar" src="${avatarSrc}" alt="${username}">` : '<div class="ig-profile-header-avatar" style="display:flex;align-items:center;justify-content:center;font-size:20px;">👤</div>'}
             <div class="ig-profile-header-meta">
               <div class="ig-profile-header-title">@${username}</div>
-              <div class="ig-profile-header-sub">Tải xuống & Đóng gói dữ liệu tài khoản</div>
+              <div class="ig-profile-header-sub">${IGT_I18N.html("VI_0314")}</div>
             </div>
           </div>
-          <button class="ig-profile-modal-close" type="button" title="Đóng">&times;</button>
+          <button class="ig-profile-modal-close" type="button" title="${IGT_I18N.html("VI_0052")}">&times;</button>
         </div>
 
         <div class="ig-profile-options-grid">
           <div class="ig-profile-opt-card active" data-mode="all" style="grid-column: span 2;">
             <div class="ig-opt-card-top">
-              <img src="${iconArchiveUrl}" class="ig-opt-icon-img" alt="Lưu trữ">
-              <span class="ig-opt-badge">Đầy đủ</span>
+              <img src="${iconArchiveUrl}" class="ig-opt-icon-img" alt="${IGT_I18N.html("VI_0313")}">
+              <span class="ig-opt-badge">${IGT_I18N.html("VI_0315")}</span>
             </div>
-            <div class="ig-opt-title">Lưu trữ toàn bộ (All in One)</div>
-            <div class="ig-opt-desc">Tải toàn bộ ảnh, video bài viết, story 24h &amp; tin nổi bật theo thư mục chuẩn xác.</div>
+            <div class="ig-opt-title">${IGT_I18N.html("VI_0316")}</div>
+            <div class="ig-opt-desc">${IGT_I18N.html("VI_0317")}</div>
           </div>
 
           <div class="ig-profile-opt-card" data-mode="story">
@@ -3866,15 +3867,15 @@
               <img src="${iconStoryUrl}" class="ig-opt-icon-img" alt="Story">
             </div>
             <div class="ig-opt-title">Story 24h</div>
-            <div class="ig-opt-desc">Chỉ tải các tin Story đang phát sóng trong 24h qua của tài khoản.</div>
+            <div class="ig-opt-desc">${IGT_I18N.html("VI_0318")}</div>
           </div>
 
           <div class="ig-profile-opt-card" data-mode="highlight">
             <div class="ig-opt-card-top">
-              <img src="${iconHighlightUrl}" class="ig-opt-icon-img" alt="Tin nổi bật">
+              <img src="${iconHighlightUrl}" class="ig-opt-icon-img" alt="${IGT_I18N.html("VI_0060")}">
             </div>
-            <div class="ig-opt-title">Tin nổi bật (Highlights)</div>
-            <div class="ig-opt-desc">Tải trọn bộ các album Tin nổi bật (Highlights) còn lưu trên trang.</div>
+            <div class="ig-opt-title">${IGT_I18N.html("VI_0319")}</div>
+            <div class="ig-opt-desc">${IGT_I18N.html("VI_0320")}</div>
           </div>
 
           <div class="ig-profile-opt-card" data-mode="videos">
@@ -3882,22 +3883,22 @@
               <img src="${iconVideoUrl}" class="ig-opt-icon-img" alt="Video">
             </div>
             <div class="ig-opt-title">File video (Videos & Reels)</div>
-            <div class="ig-opt-desc">Chỉ tải toàn bộ video bài viết và Instagram Reels kèm âm thanh gốc.</div>
+            <div class="ig-opt-desc">${IGT_I18N.html("VI_0321")}</div>
           </div>
 
           <div class="ig-profile-opt-card" data-mode="photos">
             <div class="ig-opt-card-top">
-              <img src="${iconPhotosUrl}" class="ig-opt-icon-img" alt="Ảnh">
+              <img src="${iconPhotosUrl}" class="ig-opt-icon-img" alt="${IGT_I18N.html("VI_0030")}">
             </div>
-            <div class="ig-opt-title">File ảnh (Photos)</div>
-            <div class="ig-opt-desc">Chỉ tải ảnh gốc chất lượng cao từ tất cả bài viết (kể cả carousel).</div>
+            <div class="ig-opt-title">${IGT_I18N.html("VI_0322")}</div>
+            <div class="ig-opt-desc">${IGT_I18N.html("VI_0323")}</div>
           </div>
         </div>
 
         <div class="ig-profile-struct-section" style="margin-bottom: 12px;">
           <div class="ig-profile-struct-header">
-            <span>Cấu trúc xuất file:</span>
-            <span class="ig-profile-struct-badge">Tùy chọn sắp xếp</span>
+            <span>${IGT_I18N.html("VI_0324")}</span>
+            <span class="ig-profile-struct-badge">${IGT_I18N.html("VI_0325")}</span>
           </div>
           <div class="ig-profile-struct-grid">
             <div class="ig-struct-card active" data-struct="folders">
@@ -3905,9 +3906,9 @@
                 <span class="ig-struct-icon">📁</span>
                 <span class="ig-struct-radio-dot"></span>
               </div>
-              <div class="ig-struct-title">Theo thư mục</div>
+              <div class="ig-struct-title">${IGT_I18N.html("VI_0326")}</div>
               <div class="ig-struct-tooltip">
-                Phân loại theo từng thư mục (Story, Highlight, Post, Reels). Tên file đánh số theo thứ tự.
+                ${IGT_I18N.html("VI_0327")}
               </div>
             </div>
 
@@ -3916,21 +3917,21 @@
                 <span class="ig-struct-icon">📦</span>
                 <span class="ig-struct-radio-dot"></span>
               </div>
-              <div class="ig-struct-title">Xuất hàng loạt</div>
+              <div class="ig-struct-title">${IGT_I18N.html("VI_0328")}</div>
               <div class="ig-struct-tooltip">
-                Tất cả file ảnh, video, story được gom chung vào các thư mục lớn (Post, Story, Highlight, Reels).
+                ${IGT_I18N.html("VI_0329")}
               </div>
             </div>
           </div>
         </div>
 
         <div class="ig-profile-limit-row" style="margin-bottom: 18px;">
-          <span>Giới hạn số lượng bài viết:</span>
+          <span>${IGT_I18N.html("VI_0330")}</span>
           <select class="ig-profile-limit-select">
-            <option value="0" selected>Tất cả bài viết (Toàn bộ)</option>
-            <option value="50">50 bài gần nhất</option>
-            <option value="30">30 bài gần nhất</option>
-            <option value="12">12 bài mới nhất</option>
+            <option value="0" selected>${IGT_I18N.html("VI_0331")}</option>
+            <option value="50">${IGT_I18N.html("VI_0332")}</option>
+            <option value="30">${IGT_I18N.html("VI_0333")}</option>
+            <option value="12">${IGT_I18N.html("VI_0334")}</option>
           </select>
         </div>
 
@@ -3940,7 +3941,7 @@
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          <span>Bắt đầu tải về máy</span>
+          <span>${IGT_I18N.html("VI_0335")}</span>
         </button>
       </div>
     `;
@@ -4000,7 +4001,7 @@
           fileHandle = await window.showSaveFilePicker({
             suggestedName: zipFilename,
             types: [{
-              description: 'Tệp nén ZIP (*.zip)',
+              description: (IGT_I18N.t("VI_0336")),
               accept: { 'application/zip': ['.zip'] }
             }]
           });
@@ -4031,36 +4032,36 @@
     overlay.__isDownloading = true;
 
     const modeLabels = {
-      all: 'Lưu trữ (All in One)',
+      all: (IGT_I18N.t("VI_0337")),
       story: 'Story 24h',
       stories: 'Story 24h',
-      highlight: 'Tin nổi bật (Highlights)',
-      highlights: 'Tin nổi bật (Highlights)',
+      highlight: (IGT_I18N.t("VI_0319")),
+      highlights: (IGT_I18N.t("VI_0319")),
       videos: 'File video (Videos & Reels)',
-      photos: 'File ảnh (Photos)'
+      photos: (IGT_I18N.t("VI_0322"))
     };
 
     modal.innerHTML = `
       <div class="ig-profile-modal-header">
         <div class="ig-profile-header-user">
           <div class="ig-profile-header-meta">
-            <div class="ig-profile-header-title">Đang xử lý @${username}</div>
-            <div class="ig-profile-header-sub">Chế độ: ${modeLabels[selectedMode] || selectedMode}</div>
+            <div class="ig-profile-header-title">${IGT_I18N.html("VI_0340", username)}</div>
+            <div class="ig-profile-header-sub">${IGT_I18N.html("VI_0341", modeLabels[selectedMode] || selectedMode)}</div>
           </div>
         </div>
         <div class="ig-profile-modal-header-actions" style="display:flex;align-items:center;gap:6px;">
-          <button class="ig-profile-modal-min ig-btn-minimize" type="button" title="Thu nhỏ / Ẩn thanh tiến trình" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);border-radius:8px;cursor:pointer;transition:all 0.2s ease;">
+          <button class="ig-profile-modal-min ig-btn-minimize" type="button" title="${IGT_I18N.html("VI_0338")}" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);border-radius:8px;cursor:pointer;transition:all 0.2s ease;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           </button>
-          <button class="ig-profile-modal-close ig-btn-cancel-top" type="button" title="Hủy bỏ">&times;</button>
+          <button class="ig-profile-modal-close ig-btn-cancel-top" type="button" title="${IGT_I18N.html("VI_0339")}">&times;</button>
         </div>
       </div>
 
       <div class="ig-profile-progress-view">
         <div class="ig-progress-hero">
           <div class="ig-progress-hero-text">
-            <div class="ig-progress-stage-title">Đang kết nối & quét dữ liệu...</div>
-            <div class="ig-progress-stage-sub">Đang trích xuất danh sách bài viết & story</div>
+            <div class="ig-progress-stage-title">${IGT_I18N.html("VI_0342")}</div>
+            <div class="ig-progress-stage-sub">${IGT_I18N.html("VI_0343")}</div>
           </div>
           <div class="ig-progress-percentage-big">0%</div>
         </div>
@@ -4071,27 +4072,27 @@
 
         <div class="ig-progress-stats-row">
           <div class="ig-stat-box">
-            <span>Đã tải</span>
+            <span>${IGT_I18N.html("VI_0344")}</span>
             <strong class="ig-stat-files">0 / 0</strong>
           </div>
           <div class="ig-stat-box">
-            <span>Đã ghi vào đĩa</span>
+            <span>${IGT_I18N.html("VI_0345")}</span>
             <strong class="ig-stat-bytes">0 MB</strong>
           </div>
           <div class="ig-stat-box">
-            <span>Trạng thái</span>
-            <strong class="ig-stat-status">Đang quét...</strong>
+            <span>${IGT_I18N.html("VI_0346")}</span>
+            <strong class="ig-stat-status">${IGT_I18N.html("VI_0178")}</strong>
           </div>
         </div>
 
         <div class="ig-progress-ticker">
           <div class="ig-ticker-dot"></div>
-          <span class="ig-ticker-text">Đang phân tích cấu trúc tài khoản @${username}...</span>
+          <span class="ig-ticker-text">${IGT_I18N.html("VI_0347", username)}</span>
         </div>
 
         <div class="ig-progress-actions">
-          <button class="ig-btn-stop-save" type="button" disabled>Dừng tải (0 file)</button>
-          <button class="ig-btn-cancel" type="button">Hủy bỏ</button>
+          <button class="ig-btn-stop-save" type="button" disabled>${IGT_I18N.html("VI_0348")}</button>
+          <button class="ig-btn-cancel" type="button">${IGT_I18N.html("VI_0339")}</button>
         </div>
       </div>
     `;
@@ -4111,7 +4112,7 @@
 
     let floatingPill = null;
     let currentPercent = 0;
-    let currentStatusText = 'Đang phân tích tài khoản...';
+    let currentStatusText = (IGT_I18N.t("VI_0349"));
     let currentFilesText = '0 / 0';
 
     function createOrUpdateFloatingPill(percent, statusText, filesText) {
@@ -4119,7 +4120,7 @@
       if (!floatingPill) {
         floatingPill = document.createElement('div');
         floatingPill.className = 'ig-profile-floating-pill';
-        floatingPill.title = 'Nhấn để mở lại cửa sổ tiến trình tải @' + username;
+        floatingPill.title = (IGT_I18N.t("VI_0350")) + username;
         floatingPill.innerHTML = `
           <div class="ig-floating-icon-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -4133,14 +4134,14 @@
               <span class="ig-floating-title">@${username}</span>
               <span class="ig-floating-percent">${percent}%</span>
             </div>
-            <div class="ig-floating-status">${statusText || 'Đang xử lý...'}</div>
+            <div class="ig-floating-status">${statusText || (IGT_I18N.t("VI_0354"))}</div>
             <div class="ig-floating-bar-track">
               <div class="ig-floating-bar-fill" style="width: ${percent}%;"></div>
             </div>
           </div>
           <div class="ig-floating-actions">
-            <button class="ig-floating-btn-expand" type="button" title="Mở lại cửa sổ">Phóng to</button>
-            <button class="ig-floating-btn-cancel" type="button" title="Hủy bỏ tiến trình" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.12);border:none;color:rgba(255,255,255,0.8);cursor:pointer;font-size:14px;line-height:1;margin-left:4px;">&times;</button>
+            <button class="ig-floating-btn-expand" type="button" title="${IGT_I18N.html("VI_0351")}">${IGT_I18N.html("VI_0353")}</button>
+            <button class="ig-floating-btn-cancel" type="button" title="${IGT_I18N.html("VI_0352")}" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.12);border:none;color:rgba(255,255,255,0.8);cursor:pointer;font-size:14px;line-height:1;margin-left:4px;">&times;</button>
           </div>
         `;
 
@@ -4162,7 +4163,7 @@
       const bEl = floatingPill.querySelector('.ig-floating-bar-fill');
 
       if (pEl) pEl.textContent = `${percent}%`;
-      if (sEl) sEl.textContent = statusText || (filesText ? `${filesText}` : 'Đang xử lý...');
+      if (sEl) sEl.textContent = statusText || (filesText ? `${filesText}` : (IGT_I18N.t("VI_0354")));
       if (bEl) bEl.style.width = `${percent}%`;
     }
 
@@ -4210,8 +4211,8 @@
     stopSaveBtn.addEventListener('click', () => {
       stopEarlyAndZip = true;
       stopSaveBtn.disabled = true;
-      stopSaveBtn.textContent = 'Đang hoàn tất đóng gói...';
-      statStatusEl.textContent = 'Đang dừng...';
+      stopSaveBtn.textContent = (IGT_I18N.t("VI_0355"));
+      statStatusEl.textContent = (IGT_I18N.t("VI_0356"));
     });
 
     function setProgress(percent, stageTitle, stageSub, tickerText) {
@@ -4234,7 +4235,7 @@
       if (e.detail?.requestId !== requestId) return;
       const { stage, message, currentCount } = e.detail;
       if (currentCount !== undefined && statFilesEl) {
-        statFilesEl.textContent = `Tìm thấy ${currentCount}`;
+        statFilesEl.textContent = (IGT_I18N.t("VI_0357", currentCount));
       }
       if (message) {
         if (stageTitleEl) stageTitleEl.textContent = message;
@@ -4297,13 +4298,13 @@
       overlay.__isDownloading = false;
       modal.innerHTML = `
         <div class="ig-profile-modal-header">
-          <div class="ig-profile-header-title">Thông báo</div>
+          <div class="ig-profile-header-title">${IGT_I18N.html("VI_0358")}</div>
           <button class="ig-profile-modal-close" type="button">&times;</button>
         </div>
         <div style="padding: 20px 0; text-align: center; color: #ef4444; font-size: 14px; line-height: 1.5;">
           ${items.error}
         </div>
-        <button class="ig-profile-start-btn" style="background:#3f3f46;" type="button">Đóng</button>
+        <button class="ig-profile-start-btn" style="background:#3f3f46;" type="button">${IGT_I18N.html("VI_0052")}</button>
       `;
       modal.querySelector('.ig-profile-modal-close').addEventListener('click', () => overlay.remove());
       modal.querySelector('.ig-profile-start-btn').addEventListener('click', () => overlay.remove());
@@ -4317,13 +4318,13 @@
       overlay.__isDownloading = false;
       modal.innerHTML = `
         <div class="ig-profile-modal-header">
-          <div class="ig-profile-header-title">Không tìm thấy nội dung</div>
+          <div class="ig-profile-header-title">${IGT_I18N.html("VI_0359")}</div>
           <button class="ig-profile-modal-close" type="button">&times;</button>
         </div>
         <div style="padding: 20px 0; text-align: center; color: rgba(255,255,255,0.7); font-size: 13.5px; line-height: 1.5;">
-          Không tìm thấy hình ảnh hay video nào phù hợp với tùy chọn của bạn trong tài khoản @${username}.
+          ${IGT_I18N.html("VI_0360", username)}
         </div>
-        <button class="ig-profile-start-btn" style="background:#3f3f46;" type="button">Đóng</button>
+        <button class="ig-profile-start-btn" style="background:#3f3f46;" type="button">${IGT_I18N.html("VI_0052")}</button>
       `;
       modal.querySelector('.ig-profile-modal-close').addEventListener('click', () => overlay.remove());
       modal.querySelector('.ig-profile-start-btn').addEventListener('click', () => overlay.remove());
@@ -4351,10 +4352,10 @@
       // Dữ liệu đọc từ mạng đến đâu ghi ngay từng chunk 64KB xuống ổ cứng đến đó.
       // Tuyệt đối không giữ video trong RAM -> RAM tab luôn giữ ở mức 10MB - 15MB.
       // =========================================================================
-      setProgress(30, 'Bắt đầu nạp & ghi file...', `Tổng cộng ${mediaList.length} file`, `Đang lưu media về máy...`);
-      statStatusEl.textContent = 'Đang lưu';
+      setProgress(30, (IGT_I18N.t("VI_0361")), (IGT_I18N.t("VI_0362", mediaList.length)), (IGT_I18N.t("VI_0363")));
+      statStatusEl.textContent = (IGT_I18N.t("VI_0364"));
       stopSaveBtn.disabled = false;
-      stopSaveBtn.textContent = `Dừng & Hoàn tất (0/${mediaList.length})`;
+      stopSaveBtn.textContent = (IGT_I18N.t("VI_0365", mediaList.length));
 
       let downloadedCount = 0;
       let currentOffset = 0;
@@ -4450,14 +4451,14 @@
 
           setProgress(
             pct,
-            `Đang tải media: ${downloadedCount} / ${mediaList.length} file...`,
-            `Đã ghi ${totalMB} MB (${Math.round((downloadedCount / mediaList.length) * 100)}%)`,
+            (IGT_I18N.t("VI_0366", downloadedCount, mediaList.length)),
+            (IGT_I18N.t("VI_0367", totalMB, Math.round((downloadedCount / mediaList.length) * 100))),
             `✓ ${item.filename}`
           );
 
           if (statFilesEl) statFilesEl.textContent = `${downloadedCount} / ${mediaList.length}`;
           if (statBytesEl) statBytesEl.textContent = `${totalMB} MB`;
-          if (stopSaveBtn) stopSaveBtn.textContent = `Dừng & Hoàn tất (${downloadedCount}/${mediaList.length})`;
+          if (stopSaveBtn) stopSaveBtn.textContent = (IGT_I18N.t("VI_0368", downloadedCount, mediaList.length));
         } catch (err) {
           console.warn('[Profile Downloader] stream write error:', item.url, err);
         }
@@ -4474,13 +4475,13 @@
         cleanupListeners();
         restoreFromFloating();
         overlay.__isDownloading = false;
-        alert('Không thể tải các tệp tin media. Vui lòng kiểm tra lại kết nối mạng.');
+        alert((IGT_I18N.t("VI_0369")));
         overlay.remove();
         return;
       }
 
       // 4. Ghi Central Directory và End of Central Directory
-      setProgress(98, 'Đang hoàn tất tệp ZIP...', `Đã ghi ${centralRecords.length} file vào ổ cứng`, 'Đang cập nhật chỉ mục file ZIP...');
+      setProgress(98, (IGT_I18N.t("VI_0370")), (IGT_I18N.t("VI_0371", centralRecords.length)), (IGT_I18N.t("VI_0372")));
 
       const cdOffset = currentOffset;
       for (const rec of centralRecords) {
@@ -4524,14 +4525,14 @@
       await writable.close();
 
       totalZipSizeMB = (totalDownloadedBytes / (1024 * 1024)).toFixed(1);
-      setProgress(100, 'Tải về hoàn tất!', `Đã lưu tệp ZIP (${totalZipSizeMB} MB) vào máy`, `✓ Hoàn tất đóng gói ${centralRecords.length} file`);
+      setProgress(100, (IGT_I18N.t("VI_0373")), (IGT_I18N.t("VI_0374", totalZipSizeMB)), (IGT_I18N.t("VI_0375", centralRecords.length)));
       await new Promise(r => setTimeout(r, 350));
     } else {
       // Fallback: nếu không có fileHandle (người dùng từ chối cấp quyền hoặc trình duyệt không hỗ trợ)
-      setProgress(30, 'Bắt đầu nạp media...', `Tổng cộng ${mediaList.length} file`, `Đang nạp media...`);
-      statStatusEl.textContent = 'Đang tải';
+      setProgress(30, (IGT_I18N.t("VI_0376")), (IGT_I18N.t("VI_0362", mediaList.length)), (IGT_I18N.t("VI_0377")));
+      statStatusEl.textContent = (IGT_I18N.t("VI_0378"));
       stopSaveBtn.disabled = false;
-      stopSaveBtn.textContent = `Dừng & Nén ngay (0/${mediaList.length})`;
+      stopSaveBtn.textContent = (IGT_I18N.t("VI_0379", mediaList.length));
 
       let downloadedCount = 0;
       let fileIndex = 0;
@@ -4569,14 +4570,14 @@
 
             setProgress(
               pct,
-              `Đang tải media: ${downloadedCount} / ${mediaList.length} file...`,
-              `Đã tải ${totalMB} MB (${Math.round((downloadedCount / mediaList.length) * 100)}%)`,
+              (IGT_I18N.t("VI_0366", downloadedCount, mediaList.length)),
+              (IGT_I18N.t("VI_0380", totalMB, Math.round((downloadedCount / mediaList.length) * 100))),
               `✓ ${item.filename}`
             );
 
             if (statFilesEl) statFilesEl.textContent = `${downloadedCount} / ${mediaList.length}`;
             if (statBytesEl) statBytesEl.textContent = `${totalMB} MB`;
-            if (stopSaveBtn) stopSaveBtn.textContent = `Dừng & Nén ngay (${downloadedCount}/${mediaList.length})`;
+            if (stopSaveBtn) stopSaveBtn.textContent = (IGT_I18N.t("VI_0381", downloadedCount, mediaList.length));
           } catch (err) {
             console.warn('[Profile Downloader] fetch error:', item.url, err);
           }
@@ -4600,12 +4601,12 @@
         cleanupListeners();
         restoreFromFloating();
         overlay.__isDownloading = false;
-        alert('Không thể tải các tệp tin media. Vui lòng kiểm tra lại kết nối mạng.');
+        alert((IGT_I18N.t("VI_0369")));
         overlay.remove();
         return;
       }
 
-      setProgress(95, 'Đang tạo tệp ZIP...', `Đang đóng gói ${filesToZip.length} file...`, `Tạo tệp ZIP duy nhất...`);
+      setProgress(95, (IGT_I18N.t("VI_0382")), (IGT_I18N.t("VI_0383", filesToZip.length)), (IGT_I18N.t("VI_0384")));
 
       const zipBlob = createZipBlobFromBlobs(filesToZip);
       totalZipSizeMB = (zipBlob.size / (1024 * 1024)).toFixed(1);
@@ -4640,7 +4641,7 @@
       });
 
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-      setProgress(100, 'Tải về hoàn tất!', `Đã lưu tệp ZIP (${totalZipSizeMB} MB) vào máy`, `✓ Hoàn tất đóng gói ${filesToZip.length} file`);
+      setProgress(100, (IGT_I18N.t("VI_0373")), (IGT_I18N.t("VI_0374", totalZipSizeMB)), (IGT_I18N.t("VI_0385", filesToZip.length)));
       await new Promise(r => setTimeout(r, 350));
     }
 
@@ -4674,7 +4675,7 @@
 
     const statsSegments = [];
     if (selectedMode === 'all') {
-      statsSegments.push(`<span><img src="${iconPhotosUrl}" class="ig-success-stat-icon" alt="Ảnh"> <strong>${imageCount}</strong> ảnh</span>`);
+      statsSegments.push(`<span><img src="${iconPhotosUrl}" class="ig-success-stat-icon" alt="${IGT_I18N.html("VI_0030")}"> <strong>${IGT_I18N.html('VI_0386', imageCount)}</strong></span>`);
       statsSegments.push(`<span>•</span>`);
       statsSegments.push(`<span><img src="${iconVideoUrl}" class="ig-success-stat-icon" alt="Video"> <strong>${videoCount}</strong> video</span>`);
       statsSegments.push(`<span>•</span>`);
@@ -4684,7 +4685,7 @@
       statsSegments.push(`<span>•</span>`);
     } else {
       if (imageCount > 0 || selectedMode === 'photos') {
-        statsSegments.push(`<span><img src="${iconPhotosUrl}" class="ig-success-stat-icon" alt="Ảnh"> <strong>${imageCount}</strong> ảnh</span>`);
+        statsSegments.push(`<span><img src="${iconPhotosUrl}" class="ig-success-stat-icon" alt="${IGT_I18N.html("VI_0030")}"> <strong>${IGT_I18N.html('VI_0386', imageCount)}</strong></span>`);
         statsSegments.push(`<span>•</span>`);
       }
       if (videoCount > 0 || selectedMode === 'videos') {
@@ -4700,9 +4701,9 @@
         statsSegments.push(`<span>•</span>`);
       }
     }
-    statsSegments.push(`<span><img src="${iconArchiveUrl}" class="ig-success-stat-icon" alt="Lưu trữ"> <strong>${totalZipSizeMB} MB</strong></span>`);
+    statsSegments.push(`<span><img src="${iconArchiveUrl}" class="ig-success-stat-icon" alt="${IGT_I18N.html("VI_0313")}"> <strong>${totalZipSizeMB} MB</strong></span>`);
 
-    const typeSuccessTitle = `${modeLabels[selectedMode] || 'Tải xuống'} thành công!`;
+    const typeSuccessTitle = (IGT_I18N.t("VI_0387", modeLabels[selectedMode] || (IGT_I18N.t("VI_0388"))));
 
     // MÀN HÌNH CHÚC MỪNG THÀNH CÔNG (CELEBRATION VIEW)
     modal.innerHTML = `
@@ -4714,13 +4715,13 @@
         </div>
         <div class="ig-success-title">${typeSuccessTitle}</div>
         <div class="ig-success-desc">
-          <strong>@${username}</strong> đã được lưu thành công vào 1 file ZIP duy nhất.<br>
-          <span style="font-size:12px;color:rgba(255,255,255,0.7);display:inline-block;margin-top:4px;">Tên tệp: <code>${zipFilename}</code> (${totalZipSizeMB} MB)</span>
+          ${IGT_I18N.html('VI_0389', username)}<br>
+          <span style="font-size:12px;color:rgba(255,255,255,0.7);display:inline-block;margin-top:4px;">${IGT_I18N.html("VI_0390")} <code>${zipFilename}</code> (${totalZipSizeMB} MB)</span>
         </div>
         <div class="ig-success-stats-pill">
           ${statsSegments.join('\n          ')}
         </div>
-        <button class="ig-success-close-btn" type="button" style="margin-top:16px !important;width:100%;">Xong &amp; Đóng</button>
+        <button class="ig-success-close-btn" type="button" style="margin-top:16px !important;width:100%;">${IGT_I18N.html("VI_0391")}</button>
       </div>
     `;
 

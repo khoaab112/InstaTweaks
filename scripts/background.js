@@ -1,3 +1,4 @@
+if (typeof importScripts === 'function') importScripts('i18n_messages.js', 'i18n.js');
 // scripts/background.js - Background Service Worker for Native Chrome Downloads
 chrome.runtime.onInstalled.addListener(() => {
   console.log('[InstaTweaks] Background Service Worker đã khởi chạy.');
@@ -55,7 +56,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download_file') {
     const { url, filename } = message;
     if (!url) {
-      sendResponse({ success: false, error: 'URL không hợp lệ' });
+      sendResponse({ success: false, error: (IGT_I18N.t("VI_0001")) });
       return false;
     }
 
@@ -101,19 +102,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Thông báo Desktop Notification chuẩn của Windows / Chrome (Ảnh 1)
   if (message.action === 'show_desktop_notification') {
     const { title, text, sender } = message;
-    try {
-      chrome.notifications.create({
-        type: 'basic',
-        iconUrl: 'icons/icon128.png',
-        title: title || '⚠️ [InstaTweaks] Tin nhắn vừa bị thu hồi!',
-        message: text ? `${sender || 'Đối phương'}: "${text}"` : `${sender || 'Đối phương'} vừa thu hồi một tin nhắn!`,
-        priority: 2,
-        requireInteraction: true
-      });
-      sendResponse({ success: true });
-    } catch (e) {
-      sendResponse({ success: false, error: e.message });
-    }
+    IGT_I18N.ready.then(() => {
+      try {
+        chrome.notifications.create({
+          type: 'basic',
+          iconUrl: 'icons/icon128.png',
+          title: title || IGT_I18N.t('VI_0002'),
+          message: text ? `${sender || IGT_I18N.t('VI_0003')}: "${text}"` : IGT_I18N.t('VI_0004', sender || IGT_I18N.t('VI_0003')),
+          priority: 2,
+          requireInteraction: true
+        });
+        sendResponse({ success: true });
+      } catch (e) {
+        sendResponse({ success: false, error: e.message });
+      }
+    });
     return true;
   }
 

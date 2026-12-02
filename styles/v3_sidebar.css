@@ -2,6 +2,58 @@
    INSTATWEAKS v3.0 - SIDEBAR & UI STYLES
    ========================================================================== */
 
+/* Language uses the same card, row, label and description as other settings. */
+.igt-language-control {
+  position: relative !important;
+  flex: 0 0 116px !important;
+  max-width: 45% !important;
+}
+
+#igt-language-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 36px !important;
+  margin: 0 !important;
+  padding: 0 32px 0 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+  background: #262628 !important;
+  color: #f5f5f7 !important;
+  color-scheme: dark !important;
+  font: inherit !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 0.2s ease, border-color 0.2s ease !important;
+}
+
+#igt-language-select:hover:not(:disabled) {
+  background: #303033 !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+#igt-language-select:focus-visible {
+  outline: 2px solid #f5f5f7 !important;
+  outline-offset: 3px !important;
+}
+
+#igt-language-select:disabled {
+  opacity: 0.5 !important;
+  cursor: progress !important;
+}
+
+.igt-language-chevron {
+  position: absolute !important;
+  top: 50% !important;
+  right: 12px !important;
+  transform: translateY(-50%) !important;
+  color: #8e8e93 !important;
+  pointer-events: none !important;
+}
+
 /* --- 1. NÚT MỞ V3 TRÊN THANH NAVIGATION INSTAGRAM (CHUẨN CĂN THẲNG HÀNG VỚI ICON HOME, KHÔNG LỆCH) --- */
 .igt-v3-nav-item {
   display: flex !important;
@@ -2194,9 +2246,9 @@
   z-index: 99999 !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 7px !important;
-  padding: 4px 10px 4px 6px !important;
-  border-radius: 14px !important;
+  gap: 5px !important;
+  padding: 5px 8px !important;
+  border-radius: 10px !important;
   background: rgba(18, 18, 22, 0.88) !important;
   border: 1px solid rgba(34, 197, 94, 0.45) !important;
   color: #4ade80 !important;
@@ -2216,35 +2268,15 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8), 0 0 14px rgba(34, 197, 94, 0.35) !important;
 }
 
-/* Chú mèo GIF / icon trong badge Ghost Story */
-.igt-v3-story-cat-img {
-  width: 30px !important;
-  height: 30px !important;
-  min-width: 30px !important;
-  object-fit: contain !important;
-  image-rendering: pixelated !important;
-  image-rendering: -moz-crisp-edges !important;
-  image-rendering: crisp-edges !important;
-  border-radius: 0 !important;
-  display: inline-block !important;
-  flex-shrink: 0 !important;
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)) !important;
-  transition: transform 0.25s ease !important;
-}
-
-.igt-v3-stealth-badge.igt-v3-story-badge:hover .igt-v3-story-cat-img {
-  transform: rotate(-10deg) scale(1.2) !important;
-}
-
 /* STATUS BADGE VÙNG ĐỎ PHÍA TRÊN CỬA SỔ CHAT POPUP (GÓC PHẢI DƯỚI) */
 .igt-v3-stealth-badge.igt-v3-floating-dm-badge {
   position: fixed !important;
   z-index: 999999 !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 7px !important;
-  padding: 4px 12px 4px 8px !important;
-  border-radius: 16px !important;
+  gap: 5px !important;
+  padding: 5px 8px !important;
+  border-radius: 10px !important;
   background: rgba(18, 18, 22, 0.94) !important;
   border: 1px solid rgba(34, 197, 94, 0.5) !important;
   color: #4ade80 !important;
@@ -2263,10 +2295,6 @@
   border-color: rgba(34, 197, 94, 0.8) !important;
   transform: translateY(-2px) scale(1.03) !important;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 14px rgba(34, 197, 94, 0.4) !important;
-}
-
-.igt-v3-stealth-badge.igt-v3-floating-dm-badge:hover .igt-v3-dm-cat-img {
-  transform: rotate(-12deg) scale(1.2) !important;
 }
 
 /* STATUS BADGE VÙNG ĐỎ BÊN TRÁI CHO GHOST STORY (FALLBACK CHUNG) */
@@ -2307,11 +2335,11 @@
   position: static !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
-  padding: 3px 10px 3px 6px !important;
+  gap: 5px !important;
+  padding: 5px 8px !important;
   margin: 0 10px 0 auto !important;
   align-self: center !important;
-  border-radius: 14px !important;
+  border-radius: 10px !important;
   background: rgba(34, 197, 94, 0.12) !important;
   border: 1px solid rgba(34, 197, 94, 0.35) !important;
   color: #16a34a !important;
@@ -2332,6 +2360,9 @@
 
 /* Fallback cố định ở vị trí header Direct nếu DOM chưa kịp mount */
 .igt-v3-stealth-badge.igt-v3-dm-fixed {
+  gap: 5px !important;
+  padding: 5px 8px !important;
+  border-radius: 10px !important;
   position: fixed !important;
   top: 22px !important;
   left: 240px !important;
@@ -2344,24 +2375,6 @@
   color: #16a34a !important;
 }
 
-/* Chú mèo GIF / icon trong badge Direct */
-.igt-v3-dm-cat-img {
-  height: 30px !important;
-  width: auto !important;
-  max-width: 33px !important;
-  object-fit: contain !important;
-  border-radius: 0 !important;
-  display: inline-block !important;
-  flex-shrink: 0 !important;
-  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.4)) drop-shadow(0 0 2px rgba(34, 197, 94, 0.3)) !important;
-  transition: transform 0.25s ease !important;
-}
-
-.igt-v3-stealth-badge.igt-v3-dm-header:hover .igt-v3-dm-cat-img,
-.igt-v3-stealth-badge.igt-v3-dm-fixed:hover .igt-v3-dm-cat-img {
-  transform: rotate(-12deg) scale(1.2) !important;
-}
-
 /* Hỗ trợ chế độ Dark Theme của Instagram */
 html[class*="theme-dark"] .igt-v3-stealth-badge.igt-v3-dm-header,
 html[class*="theme-dark"] .igt-v3-stealth-badge.igt-v3-dm-fixed,
@@ -2370,11 +2383,6 @@ body[class*="theme-dark"] .igt-v3-stealth-badge.igt-v3-dm-fixed {
   background: rgba(34, 197, 94, 0.18) !important;
   border-color: rgba(34, 197, 94, 0.4) !important;
   color: #4ade80 !important;
-}
-
-html[class*="theme-dark"] .igt-v3-dm-cat-img,
-body[class*="theme-dark"] .igt-v3-dm-cat-img {
-  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.8)) drop-shadow(0 0 2px rgba(34, 197, 94, 0.6)) !important;
 }
 
 .igt-v3-stealth-icon-img {
@@ -3249,7 +3257,7 @@ html[class*="theme-dark"] .igt-v3-unsend-msg-preview {
 .igt-avatar-hover-popover {
   position: fixed !important;
   z-index: 999999 !important;
-  background: #0095f6 !important;
+  background: rgba(0, 149, 246, 0.42) !important;
   color: #ffffff !important;
   padding: 5px 12px !important;
   border-radius: 20px !important;
@@ -3259,8 +3267,9 @@ html[class*="theme-dark"] .igt-v3-unsend-msg-preview {
   align-items: center !important;
   gap: 5px !important;
   cursor: pointer !important;
-  box-shadow: 0 4px 15px rgba(0, 149, 246, 0.45) !important;
-  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 2px 8px rgba(0, 149, 246, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4) !important;
   pointer-events: auto !important;
   animation: igtPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
   transition: transform 0.15s, background 0.15s !important;
@@ -3270,7 +3279,7 @@ html[class*="theme-dark"] .igt-v3-unsend-msg-preview {
 }
 
 .igt-avatar-hover-popover:hover {
-  background: #1877f2 !important;
+  background: rgba(0, 149, 246, 0.6) !important;
   transform: scale(1.06) !important;
 }
 

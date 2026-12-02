@@ -1,0 +1,189 @@
+﻿URL không hợp lệ -> Invalid URL
+⚠️ [InstaTweaks] Tin nhắn vừa bị thu hồi! -> ⚠️ [InstaTweaks] A message was just unsent!
+Đối phương -> The other person
+${dynamic_1} vừa thu hồi một tin nhắn! -> ${dynamic_1} just unsent a message!
+Âm thanh bài viết -> Post audio
+Tên người dùng không hợp lệ -> Invalid username
+Đang kết nối và phân tích tài khoản @${cleanUser}... -> Connecting to and analyzing @${cleanUser}...
+Đang quét danh sách bài viết trên trang... -> Scanning posts on the page...
+Đang cuộn nạp danh sách bài viết (${shortcodeList.length}/${dynamic_2})... -> Scrolling to load posts (${shortcodeList.length}/${dynamic_2})...
+toàn bộ -> all
+Đã tìm thấy ${shortcodeList.length}/${dynamic_2} bài viết... -> Found ${shortcodeList.length}/${dynamic_2} posts...
+Tìm thấy ${totalToScan} bài viết. Đang trích xuất toàn bộ ảnh carousel & video... -> Found ${totalToScan} posts. Extracting all carousel photos and videos...
+Đang phân tích bài ${scannedCount}/${totalToScan}: @${sc} (${fullItems.length} media)... -> Analyzing post ${scannedCount}/${totalToScan}: @${sc} (${fullItems.length} media items)...
+Đang quét danh sách Tin nổi bật (Highlights)... -> Scanning Highlights...
+Tìm thấy ${highlightList.length} album Tin nổi bật. Đang trích xuất toàn bộ slide... -> Found ${highlightList.length} Highlight collections. Extracting all slides...
+Đang tải album Tin nổi bật (${dynamic_1}/${highlightList.length}): "${albumTitle}"... -> Loading Highlight collection (${dynamic_1}/${highlightList.length}): "${albumTitle}"...
+Đang quét Story 24h hiện tại... -> Scanning current 24-hour Stories...
+Quét hoàn tất! Sẵn sàng tải ${collectedMedia.length} file. -> Scan complete! Ready to download ${collectedMedia.length} files.
+Đã xảy ra lỗi khi quét dữ liệu: -> An error occurred while scanning:
+InstaTweaks: Chế độ Đọc tin nhắn Ẩn danh đang BẬT (Bấm để mở cài đặt) -> InstaTweaks: Anonymous message reading is ON (Click to open settings)
+Ẩn danh -> Anonymous
+InstaTweaks: Chế độ Xem Story Ẩn danh đang BẬT (Bấm để mở cài đặt) -> InstaTweaks: Anonymous Story viewing is ON (Click to open settings)
+InstaTweaks: Chế độ Ẩn danh đang BẬT -> InstaTweaks: Anonymous mode is ON
+gửi -> send
+Ảnh -> Photo
+Nhạc -> Music
+Tệp âm thanh -> Audio file
+Không lưu được tin nhắn đã thu hồi. -> Could not save the unsent message.
+Phóng to ${player.alt} -> Enlarge ${player.alt}
+Đoạn nghe thử -> Audio preview
+Chỉ lưu được một phần nội dung đính kèm. -> Only some attachments could be saved.
+Chưa lưu được dữ liệu đính kèm. -> Attachment data has not been saved.
+Người gửi chưa rõ -> Unknown sender
+Gửi lúc -> Sent at
+Ghi nhận lúc -> Recorded at
+Thu hồi lúc -> Unsent at
+Tin nhắn thu hồi của ${participant.name} -> Unsent messages from ${participant.name}
+Đang tải… -> Loading…
+Không đọc được lịch sử. -> Could not load history.
+Đăng nhập Instagram để xem lịch sử. -> Log in to Instagram to view history.
+${messages.length} tin nhắn đã lưu. -> ${messages.length} saved messages.
+Chưa có tin nhắn nào bị thu hồi gần đây -> No recently unsent messages
+${participant.name}, ${count.textContent} tin nhắn thu hồi -> ${participant.name}, ${count.textContent} unsent messages
+Xóa tất cả bản sao tin nhắn thu hồi của ${participant.name} khỏi trình duyệt? -> Delete all saved copies of unsent messages from ${participant.name} from this browser?
+Xóa tất cả bản sao tin nhắn thu hồi khỏi trình duyệt? -> Delete all saved copies of unsent messages from this browser?
+Không xóa được lịch sử. -> Could not delete history.
+Đóng -> Close
+Phương tiện Xem 1 Lần (Khôi phục bởi InstaTweaks) -> View-once media (Recovered by InstaTweaks)
+⬇️ Tải video gốc -> ⬇️ Download original video
+Ảnh tự hủy -> Disappearing photo
+⬇️ Tải ảnh gốc -> ⬇️ Download original photo
+👁️ Mở ${dynamic_1} tự hủy (InstaTweaks) -> 👁️ Open disappearing ${dynamic_1} (InstaTweaks)
+ảnh -> photo
+Ảnh đại diện -> Profile picture
+Tin nổi bật -> Highlights
+Tin nổi bật: ${highlightTitle} -> Highlight: ${highlightTitle}
+Ảnh bìa Tin nổi bật -> Highlight cover
+Xem ảnh bìa -> View cover
+Xem ảnh -> View photo
+Tải ảnh Full HD -> Download Full HD photo
+@${dynamic_1} • Tin nổi bật -> @${dynamic_1} • Highlights
+Tải ảnh bìa Highlight -> Download Highlight cover
+Đóng (ESC) -> Close (ESC)
+Ảnh xem phóng to -> Enlarged photo
+Tải ảnh gốc về máy -> Download original photo
+Mở InstaTweaks v3.1 -> Open InstaTweaks v3.1
+Đóng cài đặt -> Close settings
+Xem Story ẩn danh -> View Stories anonymously
+Đọc tin nhắn ẩn danh -> Read messages anonymously
+Xem & Phóng to Avatar -> View & Enlarge Profile Picture
+Chế độ ẩn danh -> Anonymous mode
+Không hiển thị tên trong danh sách người xem -> Keep your name off the viewer list
+Ẩn trạng thái "Đã xem" (Seen) khi mở chat -> Hide the "Seen" status when opening a chat
+Tin nhắn đã thu hồi -> Unsent messages
+Tự động lưu tin nhắn & ảnh -> Automatically save messages & photos
+Xóa tất cả -> Delete all
+Hiển thị & Tải xuống -> Display & Downloads
+Xem & Phóng to Avatar (AVT) -> View & Enlarge Profile Picture (Avatar)
+Nhấp đúp hoặc Alt + click ảnh đại diện để xem full HD -> Double-click or Alt + click a profile picture to view it in Full HD
+Đóng lịch sử tin nhắn -> Close message history
+Ảnh đã thu hồi phóng to -> Enlarged unsent photo
+Đóng ảnh phóng to -> Close enlarged photo
+Đang quét... -> Scanning...
+Tiện ích InstaTweaks vừa được cập nhật lại trong Chrome. Vui lòng nhấn F5 (Tải lại trang) để tiếp tục! -> InstaTweaks has just been updated in Chrome. Press F5 (Reload) to continue!
+Blob file quá nhỏ, không phải video hợp lệ: -> File blob is too small to be a valid video:
+Tải bài viết (${items.length} tệp) -> Download post (${items.length} files)
+Bài viết có nhiều ảnh/video. Bạn muốn tải theo hình thức nào? -> This post contains multiple photos/videos. How would you like to download them?
+Nén thành 1 file .ZIP (Khuyên dùng) -> Compress into one .ZIP file (Recommended)
+Gọn gàng trong 1 tệp, không bị trình duyệt chặn -> Keep everything in one file without being blocked by the browser
+Tải từng file riêng lẻ -> Download files individually
+Tải lần lượt từng ảnh/video (.jpg, .mp4) -> Download each photo/video separately (.jpg, .mp4)
+Tải toàn bộ bài viết (ảnh & video) -> Download entire post (photos & videos)
+Phát nhạc -> Play music
+Kéo hoặc bấm để tua nhạc -> Drag or click to seek through music
+Đang tải âm thanh... -> Loading audio...
+Bài viết không có nhạc -> This post has no music
+Kéo hoặc bấm để tua video -> Drag or click to seek through video
+Phát / Tạm dừng (Space) -> Play / Pause (Space)
+Tua lùi 5 giây (←) -> Skip back 5 seconds (←)
+Tua tới 5 giây (→) -> Skip forward 5 seconds (→)
+Bật / Tắt tiếng (M) -> Mute / Unmute (M)
+Tốc độ phát video -> Video playback speed
+Toàn màn hình -> Fullscreen
+Tải video này về máy -> Download this video
+Thoát toàn màn hình (Esc) -> Exit fullscreen (Esc)
+Kéo hoặc bấm để tua Story -> Drag or click to seek through the Story
+Tải Story này (ảnh/video) -> Download this Story (photo/video)
+Tải toàn bộ nội dung profile @${username} (ảnh, video, story, highlights) -> Download all content from @${username} (photos, videos, Stories, Highlights)
+Tải Profile -> Download Profile
+Lưu trữ -> Archive
+Tải xuống & Đóng gói dữ liệu tài khoản -> Download & Package Account Data
+Đầy đủ -> All
+Lưu trữ toàn bộ (All in One) -> Archive everything (All in One)
+Tải toàn bộ ảnh, video bài viết, story 24h & tin nổi bật theo thư mục chuẩn xác. -> Download all post photos, videos, 24-hour Stories, and Highlights into organized folders.
+Chỉ tải các tin Story đang phát sóng trong 24h qua của tài khoản. -> Download only this account's Stories from the past 24 hours.
+Tin nổi bật (Highlights) -> Highlights
+Tải trọn bộ các album Tin nổi bật (Highlights) còn lưu trên trang. -> Download all Highlight collections still available on the profile.
+Chỉ tải toàn bộ video bài viết và Instagram Reels kèm âm thanh gốc. -> Download all video posts and Instagram Reels with their original audio.
+File ảnh (Photos) -> Photos
+Chỉ tải ảnh gốc chất lượng cao từ tất cả bài viết (kể cả carousel). -> Download only original, high-quality photos from all posts (including carousels).
+Cấu trúc xuất file: -> Export structure:
+Tùy chọn sắp xếp -> Organization options
+Theo thư mục -> By folder
+Phân loại theo từng thư mục (Story, Highlight, Post, Reels). Tên file đánh số theo thứ tự. -> Sort into separate folders (Story, Highlight, Post, Reels). Files are numbered sequentially.
+Xuất hàng loạt -> Bulk export
+Tất cả file ảnh, video, story được gom chung vào các thư mục lớn (Post, Story, Highlight, Reels). -> Group all photos, videos, and Stories into category folders (Post, Story, Highlight, Reels).
+Giới hạn số lượng bài viết: -> Post limit:
+Tất cả bài viết (Toàn bộ) -> All posts
+50 bài gần nhất -> 50 most recent posts
+30 bài gần nhất -> 30 most recent posts
+12 bài mới nhất -> 12 most recent posts
+Bắt đầu tải về máy -> Start download
+Tệp nén ZIP (*.zip) -> ZIP archive (*.zip)
+Lưu trữ (All in One) -> Archive (All in One)
+Thu nhỏ / Ẩn thanh tiến trình -> Minimize / Hide progress panel
+Hủy bỏ -> Cancel
+Đang xử lý @${username} -> Processing @${username}
+Chế độ: ${dynamic_2} -> Mode: ${dynamic_2}
+Đang kết nối & quét dữ liệu... -> Connecting & scanning data...
+Đang trích xuất danh sách bài viết & story -> Extracting posts & Stories
+Đã tải -> Downloaded
+Đã ghi vào đĩa -> Written to disk
+Trạng thái -> Status
+Đang phân tích cấu trúc tài khoản @${username}... -> Analyzing account structure for @${username}...
+Dừng tải (0 file) -> Stop download (0 files)
+Đang phân tích tài khoản... -> Analyzing account...
+Nhấn để mở lại cửa sổ tiến trình tải @ -> Click to reopen download progress for @
+Mở lại cửa sổ -> Reopen window
+Hủy bỏ tiến trình -> Cancel process
+Phóng to -> Expand
+Đang xử lý... -> Processing...
+Đang hoàn tất đóng gói... -> Finishing packaging...
+Đang dừng... -> Stopping...
+Tìm thấy ${currentCount} -> Found ${currentCount}
+Thông báo -> Notice
+Không tìm thấy nội dung -> No content found
+Không tìm thấy hình ảnh hay video nào phù hợp với tùy chọn của bạn trong tài khoản @${username}. -> No photos or videos matching your options were found on @${username}.
+Bắt đầu nạp & ghi file... -> Starting to load & write files...
+Tổng cộng ${mediaList.length} file -> ${mediaList.length} files in total
+Đang lưu media về máy... -> Saving media to your device...
+Đang lưu -> Saving
+Dừng & Hoàn tất (0/${mediaList.length}) -> Stop & Finish (0/${mediaList.length})
+Đang tải media: ${downloadedCount} / ${mediaList.length} file... -> Downloading media: ${downloadedCount} / ${mediaList.length} files...
+Đã ghi ${totalMB} MB (${dynamic_2}%) -> Written ${totalMB} MB (${dynamic_2}%)
+Dừng & Hoàn tất (${downloadedCount}/${mediaList.length}) -> Stop & Finish (${downloadedCount}/${mediaList.length})
+Không thể tải các tệp tin media. Vui lòng kiểm tra lại kết nối mạng. -> Could not download the media files. Please check your network connection.
+Đang hoàn tất tệp ZIP... -> Finalizing ZIP file...
+Đã ghi ${centralRecords.length} file vào ổ cứng -> Written ${centralRecords.length} files to disk
+Đang cập nhật chỉ mục file ZIP... -> Updating ZIP file index...
+Tải về hoàn tất! -> Download complete!
+Đã lưu tệp ZIP (${totalZipSizeMB} MB) vào máy -> Saved ZIP file (${totalZipSizeMB} MB) to your device
+✓ Hoàn tất đóng gói ${centralRecords.length} file -> ✓ Finished packaging ${centralRecords.length} files
+Bắt đầu nạp media... -> Starting to load media...
+Đang nạp media... -> Loading media...
+Đang tải -> Downloading
+Dừng & Nén ngay (0/${mediaList.length}) -> Stop & Compress Now (0/${mediaList.length})
+Đã tải ${totalMB} MB (${dynamic_2}%) -> Downloaded ${totalMB} MB (${dynamic_2}%)
+Dừng & Nén ngay (${downloadedCount}/${mediaList.length}) -> Stop & Compress Now (${downloadedCount}/${mediaList.length})
+Đang tạo tệp ZIP... -> Creating ZIP file...
+Đang đóng gói ${filesToZip.length} file... -> Packaging ${filesToZip.length} files...
+Tạo tệp ZIP duy nhất... -> Creating a single ZIP file...
+✓ Hoàn tất đóng gói ${filesToZip.length} file -> ✓ Finished packaging ${filesToZip.length} files
+${imageCount} ảnh -> ${imageCount} photos
+${dynamic_1} thành công! -> ${dynamic_1} successful!
+Tải xuống -> Download
+@${username} đã được lưu thành công vào 1 file ZIP duy nhất. -> @${username} has been saved as a single ZIP file.
+Tên tệp: -> File name:
+Xong & Đóng -> Done & Close
+InstaTweaks v3.2: Diffing Engine (Follow/Unfollow), Phân tích Tương hỗ & Bạn chung, Watchlist, Safe Scanner, Stealth Story & DM. -> InstaTweaks v3.2: Diffing Engine (Follow/Unfollow), Mutual & Common Connection Analysis, Watchlist, Safe Scanner, Anonymous Story Viewing & Message Reading.

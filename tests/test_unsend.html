@@ -55,11 +55,16 @@
     };
     window.confirm = () => true;
   </script>
+  <script>localStorage.setItem("__igt_language__", "vi");</script>
+<script src="/scripts/i18n_messages.js"></script>
+<script src="/scripts/i18n.js"></script>
   <script src="/scripts/background.js"></script>
   <script src="/scripts/injected.js"></script>
   <script src="/scripts/v3_core.js"></script>
   <script>
     window.addEventListener('DOMContentLoaded', async () => {
+      await IGT_I18N.ready;
+      for (let i = 0; i < 100 && !document.querySelector('#igt-unsend-list'); i++) await new Promise(resolve => setTimeout(resolve, 20));
       const results = document.querySelector('#results');
       const output = reloadPhase ? JSON.parse(sessionStorage.getItem('unsend-test-results')) : [];
       const socket = new WebSocket();

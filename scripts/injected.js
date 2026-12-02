@@ -711,7 +711,7 @@
                  asset.artist_name || 
                  asset.ig_artist?.username || 
                  asset.ig_username || 
-                 'Âm thanh bài viết';
+                 (IGT_I18N.t("VI_0005"));
 
     if (asset.ig_artist?.full_name) {
       artist = asset.ig_artist.full_name;
@@ -3538,7 +3538,7 @@
     const cleanUser = String(username || '').toLowerCase().replace(/^@/, '').trim();
     if (!cleanUser) {
       window.dispatchEvent(new CustomEvent('__IG_PROFILE_MEDIA_RESULT__', {
-        detail: { requestId, error: 'Tên người dùng không hợp lệ' }
+        detail: { requestId, error: (IGT_I18N.t("VI_0006")) }
       }));
       return;
     }
@@ -3550,7 +3550,7 @@
     }
 
     try {
-      sendProgress('init', `Đang kết nối và phân tích tài khoản @${cleanUser}...`);
+      sendProgress('init', (IGT_I18N.t("VI_0007", cleanUser)));
 
       const csrfToken = getCsrfToken();
       const headers = {
@@ -3593,7 +3593,7 @@
       // PHẦN A: BÀI VIẾT (POSTS) - Áp dụng cho mode: 'all', 'photos', 'videos'
       // =========================================================================
       if (includePosts) {
-        sendProgress('scanning_posts', 'Đang quét danh sách bài viết trên trang...');
+        sendProgress('scanning_posts', (IGT_I18N.t("VI_0008")));
 
         // 1. Xác định tổng số bài viết hiển thị trên Header trang cá nhân (Ví dụ: "50 posts" hoặc "50 bài viết")
         let totalPostsInHeader = 0;
@@ -3634,7 +3634,7 @@
           let noProgressCount = 0;
           let lastScannedCount = shortcodeList.length;
 
-          sendProgress('scanning_posts', `Đang cuộn nạp danh sách bài viết (${shortcodeList.length}/${targetCount === 9999 ? (totalPostsInHeader || 'toàn bộ') : targetCount})...`);
+          sendProgress('scanning_posts', (IGT_I18N.t("VI_0009", shortcodeList.length, targetCount === 9999 ? (totalPostsInHeader || (IGT_I18N.t("VI_0010"))) : targetCount)));
 
           while (shortcodeList.length < targetCount && noProgressCount < 8) {
             window.scrollBy({ top: 1200, behavior: 'instant' });
@@ -3657,7 +3657,7 @@
             if (shortcodeList.length > lastScannedCount) {
               lastScannedCount = shortcodeList.length;
               noProgressCount = 0;
-              sendProgress('scanning_posts', `Đã tìm thấy ${shortcodeList.length}/${targetCount === 9999 ? (totalPostsInHeader || 'toàn bộ') : targetCount} bài viết...`);
+              sendProgress('scanning_posts', (IGT_I18N.t("VI_0011", shortcodeList.length, targetCount === 9999 ? (totalPostsInHeader || (IGT_I18N.t("VI_0010"))) : targetCount)));
             } else {
               noProgressCount++;
               window.scrollBy({ top: -350, behavior: 'instant' });
@@ -3674,7 +3674,7 @@
         const targetPosts = (postLimit > 0) ? shortcodeList.slice(0, postLimit) : shortcodeList;
         const totalToScan = targetPosts.length;
 
-        sendProgress('scanning_posts', `Tìm thấy ${totalToScan} bài viết. Đang trích xuất toàn bộ ảnh carousel & video...`, {
+        sendProgress('scanning_posts', (IGT_I18N.t("VI_0012", totalToScan)), {
           currentCount: 0
         });
 
@@ -3696,7 +3696,7 @@
               const fullItems = await fetchPostFullMedia(sc);
               scannedCount++;
 
-              sendProgress('scanning_posts', `Đang phân tích bài ${scannedCount}/${totalToScan}: @${sc} (${fullItems.length} media)...`, {
+              sendProgress('scanning_posts', (IGT_I18N.t("VI_0013", scannedCount, totalToScan, sc, fullItems.length)), {
                 currentCount: collectedMedia.length
               });
 
@@ -3795,7 +3795,7 @@
       // PHẦN B: TIN NỔI BẬT (HIGHLIGHTS) - Áp dụng cho mode: 'all', 'stories'
       // =========================================================================
       if (includeHighlights) {
-        sendProgress('scanning_highlights', 'Đang quét danh sách Tin nổi bật (Highlights)...', {
+        sendProgress('scanning_highlights', (IGT_I18N.t("VI_0014")), {
           currentCount: collectedMedia.length
         });
 
@@ -3836,7 +3836,7 @@
         }
 
         if (highlightList.length > 0) {
-          sendProgress('scanning_highlights', `Tìm thấy ${highlightList.length} album Tin nổi bật. Đang trích xuất toàn bộ slide...`, {
+          sendProgress('scanning_highlights', (IGT_I18N.t("VI_0015", highlightList.length)), {
             currentCount: collectedMedia.length
           });
 
@@ -3848,7 +3848,7 @@
             const hlIdxStr = String(hIdx + 1).padStart(2, '0');
             const hlFolder = `${hlIdxStr}_${albumTitle}`;
 
-            sendProgress('scanning_highlights', `Đang tải album Tin nổi bật (${hIdx + 1}/${highlightList.length}): "${albumTitle}"...`, {
+            sendProgress('scanning_highlights', (IGT_I18N.t("VI_0016", hIdx + 1, highlightList.length, albumTitle)), {
               currentCount: collectedMedia.length
             });
 
@@ -3935,7 +3935,7 @@
       // PHẦN C: STORY 24H - Áp dụng cho mode: 'all', 'stories'
       // =========================================================================
       if (includeStories) {
-        sendProgress('scanning_stories', 'Đang quét Story 24h hiện tại...', {
+        sendProgress('scanning_stories', (IGT_I18N.t("VI_0017")), {
           currentCount: collectedMedia.length
         });
 
@@ -4049,7 +4049,7 @@
         }
       }
 
-      sendProgress('done', `Quét hoàn tất! Sẵn sàng tải ${collectedMedia.length} file.`, {
+      sendProgress('done', (IGT_I18N.t("VI_0018", collectedMedia.length)), {
         currentCount: collectedMedia.length
       });
 
@@ -4073,7 +4073,7 @@
       window.dispatchEvent(new CustomEvent('__IG_PROFILE_MEDIA_RESULT__', {
         detail: {
           requestId,
-          error: 'Đã xảy ra lỗi khi quét dữ liệu: ' + (err.message || err)
+          error: (IGT_I18N.t("VI_0019") + " ") + (err.message || err)
         }
       }));
     }

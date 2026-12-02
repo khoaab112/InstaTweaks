@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "InstaTweaks 3.2 - Ultimate Instagram Suite",
   "version": "3.2.0",
-  "description": "InstaTweaks v3.2: Diffing Engine (Follow/Unfollow), Phân tích Tương hỗ & Bạn chung, Watchlist, Safe Scanner, Stealth Story & DM.",
+  "description": "__MSG_extensionDescription__",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -39,14 +39,24 @@
   ],
   "content_scripts": [
     {
-      "matches": ["https://www.instagram.com/*"],
-      "js": ["scripts/injected.js"],
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
+      "js": [
+        "scripts/i18n_messages.js",
+        "scripts/i18n.js",
+        "scripts/injected.js"
+      ],
       "world": "MAIN",
       "run_at": "document_start"
     },
     {
-      "matches": ["https://www.instagram.com/*"],
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
       "js": [
+        "scripts/i18n_messages.js",
+        "scripts/i18n.js",
         "scripts/v3_core.js",
         "scripts/content.js",
         "scripts/studio_core.js"
@@ -65,7 +75,10 @@
         "icons/*",
         "styles/*"
       ],
-      "matches": ["https://www.instagram.com/*"]
+      "matches": [
+        "https://www.instagram.com/*"
+      ]
     }
-  ]
+  ],
+  "default_locale": "en"
 }
