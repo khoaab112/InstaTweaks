@@ -1,8 +1,12 @@
 # ⚡ InstaTweaks
 
+[Tiếng Việt](#tiếng-việt) · [English](#english)
+
+## Tiếng Việt
+
 Tiện ích nâng cấp trải nghiệm Instagram Web trên Chrome, Edge, Brave và các trình duyệt Chromium. Hỗ trợ **Tiếng Việt / English**.
 
-## Tính năng
+### Tính năng
 
 - **Ẩn danh:** xem Story và đọc tin nhắn không hiện trạng thái đã xem.
 - **Tin nhắn thu hồi:** lưu và xem lại nội dung đã ghi nhận khi bật tính năng.
@@ -10,7 +14,7 @@ Tiện ích nâng cấp trải nghiệm Instagram Web trên Chrome, Edge, Brave 
 - **Điều khiển media:** tua nhạc/video, chỉnh tốc độ, âm lượng và toàn màn hình.
 - **Tải xuống:** tải ảnh, video, Story, Reels, Highlights hoặc đóng gói nội dung profile thành ZIP.
 
-## Cài đặt
+### Cài đặt
 
 Chưa có trình duyệt? Tải bản **máy tính** từ trang chính thức bên dưới.
 
@@ -35,3 +39,41 @@ Chưa có trình duyệt? Tải bản **máy tính** từ trang chính thức b�
 Sau khi cập nhật, **Reload** tiện ích rồi tải lại tab Instagram.
 
 Hướng dẫn nạp lại bằng lệnh, kiểm thử và chỉnh bản dịch: [Tài liệu phát triển](docs/DEVELOPMENT.md).
+
+---
+
+## English
+
+An extension that improves Instagram Web on Chrome, Edge, Brave, and other Chromium browsers. Supports **Vietnamese / English**.
+
+### Features
+
+- **Anonymous viewing:** watch Stories and read messages without sending seen receipts.
+- **Unsent messages:** save and revisit content captured while the feature is enabled.
+- **Profile pictures:** view larger images and download avatars and Highlight covers.
+- **Media controls:** seek through music/videos, adjust playback speed and volume, and enter fullscreen.
+- **Downloads:** download photos, videos, Stories, Reels, and Highlights, or package profile content into a ZIP file.
+
+### Installation
+
+Need a browser? Download the **desktop version** from its official website below.
+
+| Browser | Download | Extensions page |
+| --- | --- | --- |
+| Google Chrome | [Get Chrome](https://www.google.com/chrome/) | `chrome://extensions` |
+| Microsoft Edge | [Get Edge](https://www.microsoft.com/edge/download) | `edge://extensions` |
+| Brave | [Get Brave](https://brave.com/download/) | `brave://extensions` |
+| Cốc Cốc | [Get Cốc Cốc](https://coccoc.com/) | `coccoc://extensions` |
+
+**Copy the matching address into your browser's address bar** and press Enter. These internal addresses cannot be opened directly from GitHub.
+
+1. Select **Code → Download ZIP** in this repository, then extract the archive.
+2. Open your browser's extensions page from the table above and enable **Developer mode**.
+3. Click **Load unpacked** and select the folder containing `manifest.json` (not the ZIP file).
+4. Visit [Instagram](https://www.instagram.com) and open **InstaTweaks** in the navigation bar to access settings.
+
+[View the installation illustration](docs/assets/installation-guide.png) (Vietnamese captions, Chrome example). The browsers above use a similar installation process.
+
+After updating, **Reload** the extension and refresh your Instagram tab.
+
+For command-line reloading, tests, and translations, see the [development guide](docs/DEVELOPMENT.md) (Vietnamese).
