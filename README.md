@@ -72,7 +72,9 @@ Need a browser? Download the **desktop version** from its official website below
 3. Click **Load unpacked** and select the folder containing `manifest.json` (not the ZIP file).
 4. Visit [Instagram](https://www.instagram.com) and open **InstaTweaks** in the navigation bar to access settings.
 
-[View the installation illustration](docs/assets/installation-guide.png) (Vietnamese captions, Chrome example). The browsers above use a similar installation process.
+![Installing InstaTweaks: download and extract the ZIP, open chrome://extensions, enable Developer mode, click Load unpacked and select the folder containing manifest.json](docs/assets/installation-guide-en.png)
+
+*Illustrated with Chrome; the browsers above use a similar installation process.*
 
 After updating, **Reload** the extension and refresh your Instagram tab.
 
