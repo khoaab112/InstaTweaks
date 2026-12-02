@@ -40,6 +40,11 @@ Sau khi cập nhật, **Reload** tiện ích rồi tải lại tab Instagram.
 
 Hướng dẫn nạp lại bằng lệnh, kiểm thử và chỉnh bản dịch: [Tài liệu phát triển](docs/DEVELOPMENT.md).
 
+### Lưu ý sử dụng & quyền riêng tư
+
+- Dự án được chia sẻ miễn phí cho mục đích học tập và nghiên cứu. Người dùng tự chịu trách nhiệm sử dụng đúng pháp luật, điều khoản của Instagram và tôn trọng quyền riêng tư, bản quyền của người khác. InstaTweaks là dự án độc lập, không liên kết hay được Meta/Instagram bảo trợ.
+- Tiện ích không gửi thông tin tài khoản hoặc nội dung tin nhắn về máy chủ của nhà phát triển. Ngôn ngữ và lịch sử tin nhắn được lưu cục bộ trong trình duyệt. Các chức năng trực tuyến vẫn kết nối Instagram và nguồn media/dịch vụ liên quan để hoạt động.
+
 ---
 
 ## English
@@ -79,3 +84,8 @@ Need a browser? Download the **desktop version** from its official website below
 After updating, **Reload** the extension and refresh your Instagram tab.
 
 For command-line reloading, tests, and translations, see the [development guide](docs/DEVELOPMENT.md) (Vietnamese).
+
+### Usage & privacy notice
+
+- This project is shared free of charge for educational and research purposes. Users are responsible for complying with applicable laws and Instagram's terms, and for respecting others' privacy and copyright. InstaTweaks is independent and is not affiliated with or endorsed by Meta/Instagram.
+- The extension does not send account information or message contents to developer-operated servers. Language preferences and message history are stored locally in the browser. Online features still connect to Instagram and relevant media sources/services to function.
