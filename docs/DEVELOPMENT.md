@@ -2,6 +2,13 @@
 
 [← README](../README.md)
 
+## Nguồn hướng dẫn cài tiện ích
+
+- [Chrome: mở chrome://extensions và tải tiện ích đã giải nén](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
+- [Edge: edge://extensions và Load unpacked](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging).
+- [Brave: trang brave://extensions](https://github.com/brave/brave-browser/wiki/How-to-submit-a-perf-bug).
+- [Cốc Cốc: trang coccoc://extensions](https://blog.coccoc.com/cach-tai-nhac-tai-video-ve-may/).
+
 ### Nạp lại extension qua PowerShell trên Windows
 
 Chạy ở thư mục gốc dự án với Google Chrome và Node.js 22 trở lên.

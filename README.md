@@ -12,10 +12,25 @@ Tiện ích nâng cấp trải nghiệm Instagram Web trên Chrome, Edge, Brave 
 
 ## Cài đặt
 
-1. Tải mã nguồn và giải nén.
-2. Mở `chrome://extensions` hoặc `edge://extensions`, bật **Developer mode**.
-3. Chọn **Load unpacked** và mở thư mục InstaTweaks chứa `manifest.json`.
+Chưa có trình duyệt? Tải bản **máy tính** từ trang chính thức bên dưới.
+
+| Trình duyệt | Tải trình duyệt | Trang quản lý tiện ích |
+| --- | --- | --- |
+| Google Chrome | [Tải Chrome](https://www.google.com/chrome/) | `chrome://extensions` |
+| Microsoft Edge | [Tải Edge](https://www.microsoft.com/edge/download) | `edge://extensions` |
+| Brave | [Tải Brave](https://brave.com/download/) | `brave://extensions` |
+| Cốc Cốc | [Tải Cốc Cốc](https://coccoc.com/) | `coccoc://extensions` |
+
+**Sao chép địa chỉ tương ứng vào thanh địa chỉ trình duyệt**, rồi nhấn Enter. Các địa chỉ nội bộ này không mở trực tiếp từ GitHub.
+
+1. Chọn **Code → Download ZIP** ở repository này, rồi giải nén.
+2. Mở trang tiện ích theo bảng trên, bật **Chế độ dành cho nhà phát triển / Developer mode**.
+3. Chọn **Tải tiện ích đã giải nén / Load unpacked**, mở thư mục chứa `manifest.json` (không chọn tệp ZIP).
 4. Vào [Instagram](https://www.instagram.com), mở nút **InstaTweaks** trên thanh điều hướng để cài đặt.
+
+![Minh họa cài InstaTweaks: tải ZIP và giải nén, mở chrome://extensions, bật Developer mode, chọn Load unpacked và thư mục chứa manifest.json](docs/assets/installation-guide.png)
+
+*Ảnh minh họa với Chrome; các trình duyệt trong bảng có cách cài tương tự.*
 
 Sau khi cập nhật, **Reload** tiện ích rồi tải lại tab Instagram.
 
