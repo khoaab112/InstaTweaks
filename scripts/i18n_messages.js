@@ -769,8 +769,8 @@ globalThis.IGT_I18N_MESSAGES = {
     "en": "Done & Close"
   },
   "VI_1098": {
-    "vi": "InstaTweaks v3.2: Diffing Engine (Follow/Unfollow), Phân tích Tương hỗ & Bạn chung, Watchlist, Safe Scanner, Stealth Story & DM.",
-    "en": "InstaTweaks v3.2: Diffing Engine (Follow/Unfollow), Mutual & Common Connection Analysis, Watchlist, Safe Scanner, Anonymous Story Viewing & Message Reading."
+    "vi": "InstaTweaks v3.3: Diffing Engine (Follow/Unfollow), Phân tích Tương hỗ & Bạn chung, Watchlist, Safe Scanner, Stealth Story & DM.",
+    "en": "InstaTweaks v3.3: Diffing Engine (Follow/Unfollow), Mutual & Common Connection Analysis, Watchlist, Safe Scanner, Anonymous Story Viewing & Message Reading."
   },
   "languageLabel": {
     "vi": "Ngôn ngữ",

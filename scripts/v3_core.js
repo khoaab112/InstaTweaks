@@ -9,6 +9,7 @@
 (async function () {
   'use strict';
   await IGT_I18N.ready;
+  const extensionVersion = chrome.runtime.getManifest?.().version || '3.3.0';
 
   // --- 0. AN TOÀN EXTENSION CONTEXT (TRÁNH LỖI INVALIDATED KHI RELOAD EXTENSION) ---
   function isExtensionValid() {
@@ -2879,7 +2880,7 @@
           <img class="igt-v3-brand-icon" src="${ghostIconUrl}" alt="Ghost" />
           <h2 class="igt-v3-brand-title">
             INSTATWEAKS
-            <span class="igt-v3-phase-pill">v${chrome.runtime.getManifest?.().version || '3.2.0'}</span>
+            <span class="igt-v3-phase-pill">v${extensionVersion}</span>
             <button type="button" id="igt-release-btn" aria-controls="igt-release-info" aria-expanded="false" hidden>${IGT_I18N.html('newRelease')}</button>
           </h2>
         </div>
@@ -5263,7 +5264,7 @@
       }
     });
 
-    console.log('[InstaTweaks v3.2.0] Core Module Initialized Successfully.');
+    console.log(`[InstaTweaks v${extensionVersion}] Core Module Initialized Successfully.`);
   }
 
   if (document.readyState === 'loading') {
