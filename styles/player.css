@@ -1053,7 +1053,7 @@ body[class*="dark"] .ig-profile-download-btn:hover,
 
 .ig-profile-struct-grid {
   display: grid !important;
-  grid-template-columns: 1fr 1fr !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 10px !important;
 }
 
@@ -1166,6 +1166,22 @@ body[class*="dark"] .ig-profile-download-btn:hover,
   border-width: 5px !important;
   border-style: solid !important;
   border-color: #18181b transparent transparent transparent !important;
+}
+
+.ig-struct-card:first-child .ig-struct-tooltip {
+  margin-left: 55px !important;
+}
+
+.ig-struct-card:last-child .ig-struct-tooltip {
+  margin-left: -55px !important;
+}
+
+.ig-struct-card:first-child .ig-struct-tooltip::after {
+  margin-left: -55px !important;
+}
+
+.ig-struct-card:last-child .ig-struct-tooltip::after {
+  margin-left: 55px !important;
 }
 
 .ig-struct-card:hover .ig-struct-tooltip {

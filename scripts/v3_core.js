@@ -2879,13 +2879,18 @@
           <img class="igt-v3-brand-icon" src="${ghostIconUrl}" alt="Ghost" />
           <h2 class="igt-v3-brand-title">
             INSTATWEAKS
-            <span class="igt-v3-phase-pill">v3.2.0</span>
+            <span class="igt-v3-phase-pill">v${chrome.runtime.getManifest?.().version || '3.2.0'}</span>
+            <button type="button" id="igt-release-btn" aria-controls="igt-release-info" aria-expanded="false" hidden>${IGT_I18N.html('newRelease')}</button>
           </h2>
         </div>
         <button id="igt-v3-close-btn" class="igt-v3-close-btn" title="${IGT_I18N.html("VI_0052")}" aria-label="${IGT_I18N.html("VI_0093")}">✕</button>
       </div>
 
       <!-- Scrollable Body -->
+      <div id="igt-release-info" hidden>
+        <a target="_blank" rel="noopener noreferrer"></a>
+        <div></div>
+      </div>
       <div class="igt-v3-drawer-body">
         
         <!-- SECTION: STUDIO SÁNG TẠO & ĐĂNG BÀI (TẠM ẨN / COMMENT THEO YÊU CẦU) -->
@@ -3107,6 +3112,12 @@
     });
     const closeBtn = document.getElementById('igt-v3-close-btn');
     if (closeBtn) closeBtn.addEventListener('click', closeV3Drawer);
+    const releaseBtn = document.getElementById('igt-release-btn');
+    const releaseInfo = document.getElementById('igt-release-info');
+    releaseBtn.addEventListener('click', () => {
+      releaseInfo.hidden = !releaseInfo.hidden;
+      releaseBtn.setAttribute('aria-expanded', String(!releaseInfo.hidden));
+    });
 
     // Nút mở Studio Sáng tạo (Tạm dừng / Comment theo yêu cầu)
     /*
@@ -5054,6 +5065,24 @@
     }
   }
 
+  async function refreshReleaseNotice(panel) {
+    try {
+      const release = await chrome.runtime.sendMessage({ action: 'check_release' });
+      const btn = panel.querySelector('#igt-release-btn');
+      const info = panel.querySelector('#igt-release-info');
+      btn.hidden = !release;
+      if (!release) {
+        info.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      const link = info.querySelector('a');
+      link.href = 'https://github.com/khoaab112/InstaTweaks/releases/tag/' + encodeURIComponent(release.tag);
+      link.textContent = IGT_I18N.t('viewRelease', 'v' + release.version);
+      info.querySelector('div').textContent = release.notes;
+    } catch (_) { /* Không chặn mở bảng khi service worker chưa sẵn sàng. */ }
+  }
+
   function openV3Drawer() {
     if (!isExtensionValid()) {
       alert((IGT_I18N.t("VI_0287")));
@@ -5067,6 +5096,7 @@
       panel.classList.add('igt-open');
       backdrop.classList.add('igt-open');
       isDrawerOpen = true;
+      refreshReleaseNotice(panel);
       renderUnsendHistory();
       // renderWatchlistInDrawer(); // Tạm ẩn theo yêu cầu để tối ưu tải trang
     }

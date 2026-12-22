@@ -49,6 +49,7 @@ Kiểm thử trên Chrome/Edge headless (Node.js 22+, Windows):
 node tests/run_feed_audio_browser.js
 node tests/run_feed_audio_browser.js --edge
 node tests/run_feed_audio_browser.js --i18n
+node tests/run_feed_audio_browser.js --profile
 node tests/run_feed_audio_browser.js --unsend
 ```
 
@@ -56,6 +57,7 @@ Bộ chạy tự mở máy chủ local và profile trình duyệt tạm, rồi t
 
 - Mặc định: phát âm thanh PCM thật, kiểm tra hai bài nhạc xen video qua nhiều lần quét DOM.
 - `--i18n`: kiểm tra Việt–Anh, nhãn hỗ trợ truy cập, bố cục, giữ nguyên nội dung người dùng và lưu lựa chọn sau khi tải lại.
+- `--profile` kiểm tra vị trí nút Tải Profile, tài khoản trong hộp thoại và việc gắn lại nút khi Instagram thay đổi bố cục.
 - `--unsend`: kiểm tra ghi nhận tin thu hồi, dữ liệu theo tài khoản, media lưu cục bộ, phóng to và xóa bản sao.
 - Thêm `--edge` để chạy fixture tương ứng bằng Microsoft Edge.
 

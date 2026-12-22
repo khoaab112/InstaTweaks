@@ -59,7 +59,23 @@
         check(document.querySelector('#user-content').textContent === 'Xem Story ẩn danh — tin nhắn của người dùng', 'user content stays unchanged');
         check(!document.querySelector('#igt-studio-open-story') && !document.querySelector('#igt-wl-search-input'), 'hidden features stay hidden');
         const panel = document.querySelector('#igt-v3-drawer-panel');
-        panel.classList.add('igt-open');
+        const badge = panel.querySelector('#igt-release-btn');
+        const info = panel.querySelector('#igt-release-info');
+        check(badge.hidden && info.hidden, 'release notice starts hidden');
+        const notes = 'New feature\n<img src=x>';
+        chrome.runtime.sendMessage = async message => message.action === 'check_release'
+          ? { version: '3.10.0', tag: 'v3.10.0', notes } : null;
+        const nav = document.querySelector('#igt-v3-sidebar-nav-btn') || document.body.appendChild(document.createElement('button'));
+        nav.id = 'igt-v3-sidebar-nav-btn';
+        nav.click();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        check(!badge.hidden && badge.textContent === (secondPhase ? 'Có bản mới' : 'Update available'), 'localized release notice');
+        check(badge.offsetTop < 50 && badge.getBoundingClientRect().right <= panel.querySelector('#igt-v3-close-btn').getBoundingClientRect().left, 'notice fits header');
+        badge.click();
+        check(!info.hidden && info.querySelector('div').textContent === notes && !info.querySelector('img'), 'release notes displayed as text');
+        check(info.querySelector('a').href === 'https://github.com/khoaab112/InstaTweaks/releases/tag/v3.10.0', 'link to matching release');
+        badge.click();
+        check(info.hidden, 'release notes collapse');
         const row = select.closest('section');
         const display = document.querySelector('#igt-display-heading').closest('section');
         check(display.nextElementSibling === row, 'language row follows display settings');

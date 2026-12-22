@@ -1,5 +1,13 @@
 // Shared UI translations for the isolated world, MAIN world, and service worker.
 globalThis.IGT_I18N_MESSAGES = {
+  "newRelease": {
+    "vi": "Có bản mới",
+    "en": "Update available"
+  },
+  "viewRelease": {
+    "vi": "Xem bản {0} trên GitHub ↗",
+    "en": "View {0} on GitHub ↗"
+  },
   "VI_0001": {
     "vi": "URL không hợp lệ",
     "en": "Invalid URL"
@@ -503,6 +511,14 @@ globalThis.IGT_I18N_MESSAGES = {
   "VI_0329": {
     "vi": "Tất cả file ảnh, video, story được gom chung vào các thư mục lớn (Post, Story, Highlight, Reels).",
     "en": "Group all photos, videos, and Stories into category folders (Post, Story, Highlight, Reels)."
+  },
+  "profileSingleFolder": {
+    "vi": "Một thư mục",
+    "en": "Single folder"
+  },
+  "profileSingleFolderHint": {
+    "vi": "Lưu tất cả tệp trong một thư mục duy nhất, đánh số liên tục và ghi loại nội dung trong tên tệp.",
+    "en": "Save all files in one folder. Each filename includes a sequence number and the content type."
   },
   "VI_0330": {
     "vi": "Giới hạn số lượng bài viết:",

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>InstaTweaks profile download regression</title>
+<link rel="stylesheet" href="/styles/player.css">
+<body>
+<header><h2>Inbox</h2><button>Menu</button></header>
+<main></main>
+<pre id="results"></pre>
+<script>
+  history.replaceState({}, '', '/');
+  Object.assign(window.chrome ??= {}, { runtime: { id: 'profile-test', getURL: path => '/' + path } });
+  const errors = [];
+  addEventListener('error', event => errors.push(event.message));
+  addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
+</script>
+<script src="/scripts/i18n_messages.js"></script>
+<script src="/scripts/i18n.js"></script>
+<script src="/scripts/content.js"></script>
+<script>
+  addEventListener('load', async () => {
+    const output = [];
+    const check = (ok, label) => {
+      if (!ok) throw Error(label);
+      output.push('PASS ' + label);
+    };
+    const main = document.querySelector('main');
+    const selector = '.ig-profile-download-btn';
+    const navigate = path => {
+      history.replaceState({}, '', path);
+      dispatchEvent(new Event('__IG_NAVIGATED__'));
+    };
+    try {
+      main.innerHTML = '<header><h2>first.user</h2><button id="options"><svg aria-label="Options"></svg></button></header>';
+      navigate('/first.user/');
+      const button = main.querySelector('#options + ' + selector);
+      check(button?.offsetWidth && button.title.includes('@first.user'), 'visible next to profile options despite a preceding site header');
+      navigate('/first.user/reels/');
+      check(document.querySelectorAll(selector).length === 1 && main.querySelector(selector) === button, 'repeated scans keep one button');
+      button.click();
+      check(document.querySelector('.ig-profile-header-title')?.textContent === '@first.user', 'click opens the correct download dialog');
+      check(document.querySelector('.ig-struct-card.active').dataset.struct === 'folders', 'original folder layout is still the default');
+      const files = ['Post/01_post.jpg', 'Reels/02_reels.mp4', 'Highlight/A/01_highlight.jpg', 'Highlight/B/01_highlight.jpg', 'Story/01_story.mp4'];
+      addEventListener('__IG_REQUEST_PROFILE_MEDIA__', ({ detail }) => {
+        const items = files.map(filename => ({
+          filename, type: filename.endsWith('.mp4') ? 'video' : 'image',
+          url: 'data:application/octet-stream;base64,AQID'
+        }));
+        dispatchEvent(new CustomEvent('__IG_PROFILE_MEDIA_RESULT__', { detail: { requestId: detail.requestId, items } }));
+      });
+      for (const stream of [true, false]) {
+        if (!stream) button.click();
+        const chunks = [];
+        let zip;
+        window.showSaveFilePicker = stream ? async () => ({
+          createWritable: async () => ({ write: chunk => chunks.push(chunk), close: () => { zip = new Blob(chunks); } })
+        }) : undefined;
+        chrome.runtime.sendMessage = async (message, callback) => {
+          zip = await (await fetch(message.url)).blob();
+          callback({ success: true });
+        };
+        document.querySelector('[data-struct="flat"]').click();
+        document.querySelector('.ig-profile-start-btn').click();
+        for (let i = 0; i < 100 && !document.querySelector('.ig-success-close-btn'); i++) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        check(zip && document.querySelector('.ig-success-close-btn'), 'ZIP completed via ' + (stream ? 'streaming' : 'memory'));
+        const data = new DataView(await zip.arrayBuffer());
+        const names = [];
+        let offset = data.getUint32(data.byteLength - 6, true);
+        while (data.getUint32(offset, true) === 0x02014b50) {
+          const size = data.getUint16(offset + 28, true);
+          names.push(new TextDecoder().decode(new Uint8Array(data.buffer, offset + 46, size)));
+          offset += 46 + size + data.getUint16(offset + 30, true) + data.getUint16(offset + 32, true);
+        }
+        const expected = ['0001_Post.jpg', '0002_Reels.mp4', '0003_Highlight.jpg', '0004_Highlight.jpg', '0005_Story.mp4'];
+        check(names.length === expected.length && expected.every(name => names.includes('Instagram_first.user/' + name)), 'one folder with unique names across all categories');
+        document.querySelector('.ig-success-close-btn').click();
+      }
+
+      main.innerHTML = '<section><div><a href="/second_user/"><span role="heading">@second_user</span></a></div></section>';
+      navigate('/second_user/tagged/');
+      const second = main.querySelector(selector);
+      check(second?.offsetWidth && !second.closest('a') && second.title.includes('@second_user'), 'linked username without a header on a second profile');
+      main.firstElementChild.hidden = true;
+      main.insertAdjacentHTML('beforeend', '<header><a href="/accounts/edit/">Edit profile</a></header>');
+      for (let i = 0; i < 60 && !main.querySelector('header ' + selector); i++) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      check(main.querySelector('header ' + selector)?.offsetWidth && document.querySelectorAll(selector).length === 1, 'DOM replacement restores the button even when the old row stays hidden');
+      main.innerHTML = '<section><div><span dir="auto">third.user</span></div></section><article><header><button>Post menu</button></header></article>';
+      navigate('/third.user/');
+      check(main.querySelector('section ' + selector)?.offsetWidth, 'plain username without a heading or header');
+      main.innerHTML = '<header><div style="display:flex"><h2>third.user</h2><div style="width:32px;overflow:hidden"><button aria-label="Tùy chọn">…</button></div></div></header>';
+      navigate('/third.user/');
+      check(main.querySelector(selector)?.parentElement === main.querySelector('header > div'), 'download button stays outside a clipped menu wrapper');
+      for (const path of ['/', '/p/abc/', '/direct/', '/explore/', '/second_user/reel/abc/']) {
+        navigate(path);
+        check(!document.querySelector(selector), 'no profile button on ' + path);
+      }
+      check(!errors.length, 'no browser runtime errors');
+      window.profileDownloadTestResult = { passed: output.length, failed: 0, output };
+    } catch (error) {
+      window.profileDownloadTestResult = { passed: output.length, failed: 1, error: error.message, errors, output };
+    }
+    document.querySelector('#results').textContent = JSON.stringify(window.profileDownloadTestResult, null, 2);
+  });
+</script>
+</body>
+</html>

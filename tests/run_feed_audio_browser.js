@@ -66,11 +66,13 @@ async function run() {
     const version = await call('Browser.getVersion');
     const i18n = process.argv.includes('--i18n');
     const unsend = process.argv.includes('--unsend');
-    const fixture = i18n ? 'test_i18n.html' : unsend ? 'test_unsend.html' : 'test_feed_audio.html';
+    const profileDownload = process.argv.includes('--profile');
+    const fixture = profileDownload ? 'test_profile_download.html'
+      : i18n ? 'test_i18n.html' : unsend ? 'test_unsend.html' : 'test_feed_audio.html';
     await call('Page.navigate', { url: origin + '/tests/' + fixture });
     let result;
     for (let i = 0; i < 400; i++) {
-      const expression = i18n ? 'window.i18nTestResult' : unsend
+      const expression = profileDownload ? 'window.profileDownloadTestResult' : i18n ? 'window.i18nTestResult' : unsend
         ? `(() => { const el = document.querySelector('#results'); if (!el?.dataset.result) return null; const output = el.textContent.split('\\n'); return { passed: output.filter(line => line.startsWith('PASS')).length, failed: el.dataset.result === 'fail' ? 1 : 0, output }; })()`
         : 'window.feedAudioTestResult';
       const reply = await call('Runtime.evaluate', { expression, returnByValue: true });

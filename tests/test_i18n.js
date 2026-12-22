@@ -122,6 +122,31 @@ test('manifest loads shared translations before consumers in each script world',
   assert.match(read('scripts/v3_core.js'), /txt === 'gửi'/);
 });
 
+test('release checks compare numeric versions and cache GitHub results', async () => {
+  for (const [tag, expected] of [['v3.10.0', '3.10.0'], ['3.2', null], ['v3.1.99', null], ['v4.0-beta', null], [null, null]]) {
+    let listener, requests = 0;
+    const cache = {};
+    const chrome = {
+      runtime: {
+        getManifest: () => ({ version: '3.2.0' }),
+        onInstalled: { addListener() {} }, onMessage: { addListener(fn) { listener = fn; } }
+      },
+      storage: { local: { get: async () => cache, set: async values => Object.assign(cache, values) } }
+    };
+    vm.runInNewContext(read('scripts/background.js'), {
+      chrome, AbortSignal, fetch: async () => {
+        requests++;
+        return { ok: !!tag, status: tag ? 200 : 404, json: async () => ({ tag_name: tag, body: 'Notes' }) };
+      }
+    });
+    const check = () => new Promise(resolve => listener({ action: 'check_release' }, {}, resolve));
+    for (const result of [...await Promise.all([check(), check()]), await check()]) {
+      assert.equal(result?.version ?? null, expected);
+    }
+    assert.equal(requests, 1);
+  }
+});
+
 test('service worker localizes notification chrome while preserving sender and message', async () => {
   const f = fixture({ saved: 'en' });
   await f.api.ready;

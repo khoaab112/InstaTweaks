@@ -220,6 +220,8 @@
 }
 
 .igt-v3-brand-title {
+  flex-wrap: wrap !important;
+  min-width: 0 !important;
   font-size: 15px !important;
   font-weight: 700 !important;
   background: none !important;
@@ -243,6 +245,51 @@
   border-radius: 999px !important;
   letter-spacing: normal !important;
   text-transform: none !important;
+}
+
+#igt-release-btn[hidden], #igt-release-info[hidden] {
+  display: none !important;
+}
+
+#igt-release-btn {
+  background: #ec489924 !important;
+  color: #ff99c6 !important;
+  line-height: 1.4 !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  padding: 4px 7px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  cursor: pointer !important;
+}
+
+#igt-release-btn:hover, #igt-release-btn[aria-expanded="true"] {
+  background: #ec489944 !important;
+}
+
+#igt-release-info {
+  margin-top: 12px !important;
+  padding: 12px !important;
+  background: #ffffff08 !important;
+  border-radius: 12px !important;
+  max-height: 25vh !important;
+  overflow-y: auto !important;
+  overflow-wrap: anywhere !important;
+  color: #e4e4e7 !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+#igt-release-info a {
+  color: #ff99c6 !important;
+  font-weight: 600 !important;
+}
+
+#igt-release-info div:not(:empty) {
+  white-space: pre-wrap !important;
+  margin-top: 6px !important;
 }
 
 .igt-v3-close-btn {

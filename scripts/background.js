@@ -42,8 +42,51 @@ async function fetchArchiveAudio(input, limit) {
   return bytes ? { mime, parts } : null;
 }
 
+let releaseCheck;
+
+async function getNewRelease() {
+  const { igtReleaseCache: cache } = await chrome.storage.local.get('igtReleaseCache');
+  let release = cache?.release;
+  if (!cache || Date.now() >= cache.retryAt) {
+    let ttl = 12 * 60 * 60 * 1000;
+    try {
+      const response = await fetch('https://api.github.com/repos/khoaab112/InstaTweaks/releases/latest', {
+        credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000)
+      });
+      if (response.status === 404) {
+        release = null;
+      } else {
+        if (!response.ok) throw Error('Release check failed');
+        const data = await response.json();
+        const version = /^v?(\d+(?:\.\d+){0,3})$/i.exec(data.tag_name)?.[1];
+        release = version && !data.draft && !data.prerelease ? {
+          version, tag: data.tag_name, notes: (data.body || data.name || '').trim().slice(0, 4000)
+        } : null;
+      }
+    } catch {
+      // Giữ thông báo đã lưu khi mất mạng hoặc GitHub giới hạn truy cập.
+      ttl = 30 * 60 * 1000;
+    }
+    await chrome.storage.local.set({ igtReleaseCache: { release: release || null, retryAt: Date.now() + ttl } });
+  }
+  if (!release) return null;
+  const installed = chrome.runtime.getManifest().version.split('.').map(Number);
+  const latest = release.version.split('.').map(Number);
+  for (let i = 0; i < 4; i++) {
+    const diff = (latest[i] || 0) - (installed[i] || 0);
+    if (diff) return diff > 0 ? release : null;
+  }
+  return null;
+}
+
 // Lắng nghe các yêu cầu tải file trực tiếp qua chrome.downloads API
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'check_release') {
+    releaseCheck ??= getNewRelease().finally(() => { releaseCheck = null; });
+    releaseCheck.then(sendResponse, () => sendResponse(null));
+    return true;
+  }
+
   if (message.action === 'fetch_archive_audio') {
     if (sender.id !== chrome.runtime.id || sender.origin !== 'https://www.instagram.com' || !sender.tab) {
       sendResponse(null);

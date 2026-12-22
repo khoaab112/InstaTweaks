@@ -3657,102 +3657,69 @@
   }
 
   // --- 7.3. TẢI TOÀN BỘ NỘI DUNG PROFILE (TẤT CẢ, ẢNH, VIDEO, STORY & HIGHLIGHTS) ---
+  const nonProfileRoutes = new Set([
+    'explore', 'reels', 'stories', 'direct', 'accounts', 'emails', 'developer',
+    'about', 'legal', 'directory', 'lite', 'help', 'api', 'graphql', 'p', 'reel',
+    'tv', 'home', 'settings', 'your_activity', 'archive', 'privacy', 'terms'
+  ]);
+  const profileTabs = new Set(['reels', 'saved', 'tagged', 'channel', 'reposts']);
+
   function getProfileUsername() {
-    // 1. Ưu tiên đọc username chuẩn xác nhất từ DOM Header (h2, h1, [role="heading"])
-    const header = document.querySelector('header');
-    if (header) {
-      const heading = header.querySelector('h2, h1, [role="heading"]');
-      if (heading && heading.textContent) {
-        const text = heading.textContent.trim().replace(/^@/, '');
-        if (text && !text.includes(' ') && /^[a-zA-Z0-9._]{1,35}$/.test(text)) {
-          return text;
-        }
-      }
-    }
-
-    // 2. Dự phòng: Đọc từ pathname URL
-    const path = window.location.pathname;
-    const segments = path.split('/').filter(Boolean);
-    if (segments.length === 0) return null;
-
-    const reserved = new Set([
-      'explore', 'reels', 'stories', 'direct', 'accounts', 'emails',
-      'developer', 'about', 'legal', 'directory', 'lite', 'help',
-      'api', 'graphql', 'p', 'reel', 'tv'
-    ]);
-
-    const firstSeg = segments[0].toLowerCase();
-    if (reserved.has(firstSeg)) return null;
-
-    if (segments.length > 1) {
-      const validSubTabs = new Set(['reels', 'saved', 'tagged', 'channel']);
-      if (!validSubTabs.has(segments[1].toLowerCase())) {
-        return null;
-      }
-    }
-
-    return segments[0];
+    // Header của trang trước có thể vẫn còn trong DOM khi Instagram đổi URL.
+    const [username, tab, extra] = location.pathname.split('/').filter(Boolean);
+    if (!username || !/^[a-zA-Z0-9._]{1,35}$/.test(username) || nonProfileRoutes.has(username.toLowerCase())) return null;
+    if (extra || (tab && !profileTabs.has(tab.toLowerCase()))) return null;
+    return username;
   }
 
-  function findProfileButtonPlacement(username) {
-    const header = document.querySelector('header');
-    if (!header) return null;
+  function isProfileTarget(element) {
+    return !element.closest('article, nav, [role="dialog"], [role="navigation"], [hidden], [aria-hidden="true"]') &&
+      element.checkVisibility({ visibilityProperty: true });
+  }
 
-    // 1. Tìm nút bánh răng (Settings) hoặc nút Ba chấm (Options)
-    const optionSvgs = Array.from(header.querySelectorAll('svg')).filter(svg => {
-      const label = (svg.getAttribute('aria-label') || '').toLowerCase();
-      const title = (svg.querySelector('title')?.textContent || '').toLowerCase();
-      return label.includes('option') || label.includes('tùy chọn') || label.includes('cài đặt') || label.includes('settings') ||
-        title.includes('option') || title.includes('tùy chọn') || title.includes('cài đặt') || title.includes('settings');
-    });
+  function findProfileButtonAnchor(username) {
+    const root = Array.from(document.querySelectorAll('main, [role="main"]')).find(isProfileTarget) || document;
+    const name = username.toLowerCase();
+    const matchesName = el => el.textContent.trim().replace(/^@/, '').toLowerCase() === name && isProfileTarget(el);
+    const heading = Array.from(root.querySelectorAll(`h1, h2, [role="heading"], a[href="/${name}/" i]`)).find(matchesName) ||
+      Array.from(root.querySelectorAll('span[dir="auto"]')).find(matchesName);
 
-    if (optionSvgs.length > 0) {
-      const targetSvg = optionSvgs[0];
-      const btn = targetSvg.closest('button, a, div[role="button"]') || targetSvg;
-      return {
-        parent: btn.parentElement,
-        insertAfter: btn
-      };
+    // Chỉ tìm nút cài đặt trong header của profile, tránh menu của bài viết.
+    const header = heading ? heading.closest('header') : Array.from(root.querySelectorAll('header')).find(isProfileTarget);
+    if (header) {
+      const options = Array.from(header.querySelectorAll('svg, button[aria-label], [role="button"][aria-label]')).find(el => {
+        const label = el.getAttribute('aria-label') || el.querySelector('title')?.textContent || '';
+        return /option|settings|tùy chọn|tuỳ chọn|cài đặt/i.test(label) && isProfileTarget(el);
+      });
+      if (options) {
+        const menu = options.closest('button, a, [role="button"]') || options;
+        const wrapper = menu.parentElement;
+        // Khung chỉ đủ chỗ cho biểu tượng ba chấm có thể cắt mất toàn bộ nút tải.
+        if (wrapper !== header && wrapper.clientWidth < 100 && getComputedStyle(wrapper).overflowX !== 'visible') {
+          return wrapper;
+        }
+        return menu;
+      }
     }
 
-    // 2. Tìm nút "Chỉnh sửa trang cá nhân" / "Edit profile" hoặc "Theo dõi" / "Follow"
-    const actionBtn = header.querySelector('a[href*="/accounts/edit/"], a[href*="/archive/"], button');
-    if (actionBtn && actionBtn.parentElement) {
-      return {
-        parent: actionBtn.parentElement,
-        insertAfter: actionBtn
-      };
-    }
+    // Một số bố cục chỉ có dòng tên hoặc liên kết chỉnh sửa, không có thẻ header.
+    const target = heading || Array.from((header || root).querySelectorAll('a[href^="/accounts/edit"], a[href^="/archive/"]'))
+      .find(isProfileTarget);
+    if (target) return target.closest('a, button, [role="button"], [role="link"]') || target;
 
-    // 3. Fallback: Dòng đầu tiên của section trong header
-    const section = header.querySelector('section');
-    if (section && section.firstElementChild) {
-      return {
-        parent: section.firstElementChild,
-        appendChild: true
-      };
-    }
-
-    return null;
+    return header && Array.from(header.querySelectorAll('button:not(.ig-profile-download-btn), [role="button"], section > div'))
+      .find(isProfileTarget);
   }
 
   function scanAndAttachProfileDownload() {
     const username = getProfileUsername();
-    if (!username) {
-      document.querySelectorAll('.ig-profile-download-btn').forEach(b => b.remove());
-      return;
-    }
-
+    const anchor = username && findProfileButtonAnchor(username);
     const existingBtn = document.querySelector('.ig-profile-download-btn');
     if (existingBtn) {
-      if (existingBtn._igUsername === username && document.body.contains(existingBtn)) {
-        return;
-      }
+      if (anchor && existingBtn._igUsername === username && existingBtn.previousElementSibling === anchor) return;
       existingBtn.remove();
     }
-
-    const placement = findProfileButtonPlacement(username);
-    if (!placement || !placement.parent) return;
+    if (!anchor) return;
 
     const btn = document.createElement('button');
     btn.className = 'ig-profile-download-btn';
@@ -3776,7 +3743,7 @@
           alert((IGT_I18N.t("VI_0287")));
           return;
         }
-        openProfileDownloadDialog(username);
+        openProfileDownloadDialog(username, btn.closest('header') || btn.closest('section, main, [role="main"]'));
       } catch (err) {
         if (String(err?.message || '').includes('Extension context invalidated')) {
           alert((IGT_I18N.t("VI_0287")));
@@ -3786,11 +3753,7 @@
       }
     });
 
-    if (placement.insertAfter && placement.insertAfter.parentElement === placement.parent) {
-      placement.insertAfter.insertAdjacentElement('afterend', btn);
-    } else {
-      placement.parent.appendChild(btn);
-    }
+    anchor.after(btn);
   }
 
   function formatBytes(bytes) {
@@ -3801,11 +3764,12 @@
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
   }
 
-  function openProfileDownloadDialog(username) {
+  function openProfileDownloadDialog(username, profile) {
     const existingOverlay = document.querySelector('.ig-profile-modal-overlay');
     if (existingOverlay) existingOverlay.remove();
 
-    const headerImg = document.querySelector('header img');
+    const headerImg = profile?.querySelector('img[alt*="profile picture" i], img[alt*="ảnh đại diện" i]') ||
+      profile?.closest('header')?.querySelector('img');
     const avatarSrc = headerImg ? (headerImg.currentSrc || headerImg.src) : '';
 
     let iconAllUrl = CACHED_PROFILE_ICONS.all || CACHED_PROFILE_ICONS.archive;
@@ -3921,6 +3885,15 @@
               <div class="ig-struct-tooltip">
                 ${IGT_I18N.html("VI_0329")}
               </div>
+            </div>
+
+            <div class="ig-struct-card" data-struct="flat">
+              <div class="ig-struct-card-top">
+                <span class="ig-struct-icon">🗂️</span>
+                <span class="ig-struct-radio-dot"></span>
+              </div>
+              <div class="ig-struct-title">${IGT_I18N.html("profileSingleFolder")}</div>
+              <div class="ig-struct-tooltip">${IGT_I18N.html("profileSingleFolderHint")}</div>
             </div>
           </div>
         </div>
@@ -4274,7 +4247,7 @@
           options: {
             type: selectedMode,
             postLimit: postLimit,
-            exportStruct: exportStruct,
+            exportStruct: exportStruct === 'flat' ? 'bulk' : exportStruct,
             includePosts: (selectedMode === 'all' || selectedMode === 'videos' || selectedMode === 'photos'),
             includeStories: (selectedMode === 'all' || selectedMode === 'story' || selectedMode === 'stories'),
             includeHighlights: (selectedMode === 'all' || selectedMode === 'highlight' || selectedMode === 'highlights')
@@ -4312,6 +4285,15 @@
     }
 
     const mediaList = items.items || [];
+    if (exportStruct === 'flat') {
+      // Đánh số trước khi tải song song để cả hai cách ghi ZIP dùng cùng tên tệp.
+      const digits = Math.max(4, String(mediaList.length).length);
+      mediaList.forEach((item, index) => {
+        const kind = item.filename.match(/^(Post|Reels|Story|Highlight)\//)?.[1] || 'Media';
+        const extension = item.type === 'video' ? 'mp4' : 'jpg';
+        item.filename = `${String(index + 1).padStart(digits, '0')}_${kind}.${extension}`;
+      });
+    }
     if (mediaList.length === 0) {
       cleanupListeners();
       restoreFromFloating();
