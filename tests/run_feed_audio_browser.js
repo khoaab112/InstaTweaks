@@ -69,7 +69,8 @@ async function run() {
     const profileDownload = process.argv.includes('--profile');
     const fixture = profileDownload ? 'test_profile_download.html'
       : i18n ? 'test_i18n.html' : unsend ? 'test_unsend.html' : 'test_feed_audio.html';
-    await call('Page.navigate', { url: origin + '/tests/' + fixture });
+    const query = process.argv.includes('--music-start') ? '?music-start' : '';
+    await call('Page.navigate', { url: origin + '/tests/' + fixture + query });
     let result;
     for (let i = 0; i < 400; i++) {
       const expression = profileDownload ? 'window.profileDownloadTestResult' : i18n ? 'window.i18nTestResult' : unsend

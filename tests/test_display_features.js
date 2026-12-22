@@ -26,6 +26,43 @@ test('media download extraction and sponsored-item exclusions are retained', () 
   assert(core.includes('igt-toggle-ghost-dm'));
 });
 
+test('carousel video lookup reads the selected video only and ignores audio and chunks', () => {
+  const section = (from, to) => {
+    const start = injected.indexOf(from);
+    const end = injected.indexOf(to, start);
+    assert(start >= 0 && end > start);
+    return injected.slice(start, end);
+  };
+  let resolveSlide;
+  const document = { addEventListener: (_, fn) => { resolveSlide = fn; } };
+  class HTMLVideoElement extends EventTarget {}
+  vm.runInNewContext(
+    section('  function isValidVideoMp4Url(', '  function recordVideoUrl(') +
+    section('  function extractMediaFromPostNode(', '  function extractMediaCollections(') +
+    section("  document.addEventListener('__IG_REQUEST_SLIDE_VIDEO__'", '  function findActiveVideoMedia('),
+    { document, HTMLVideoElement, CustomEvent }
+  );
+  const target = new HTMLVideoElement();
+  const url = 'https://example.org/selected.mp4';
+  const media = { pk: '77', media_type: 2, video_versions: [
+    { url: 'https://example.org/track_audio.mp4' }, { url: url + '?bytestart=50' }, { url }
+  ] };
+  target.__reactFiber$test = { memoizedProps: { media } };
+  let result;
+  target.addEventListener('__IG_SLIDE_VIDEO__', e => { result = e.detail; });
+  resolveSlide({ target });
+  assert.equal(result.url, url);
+  assert.equal(result.mediaId, '77');
+  media.video_versions.pop();
+  resolveSlide({ target });
+  assert.equal(result.url, undefined);
+  assert.equal(result.mediaId, '77');
+  result = null;
+  target.__reactFiber$test.memoizedProps = { post: { carousel_media: [{ video_url: url }] } };
+  resolveSlide({ target });
+  assert.equal(result, null);
+});
+
 function settingsFixture() {
   const defaultsStart = core.indexOf('  const DEFAULT_SETTINGS =');
   const defaultsEnd = core.indexOf('  function loadSettings()', defaultsStart);

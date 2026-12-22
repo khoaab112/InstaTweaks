@@ -9,7 +9,7 @@
 (async function () {
   'use strict';
   await IGT_I18N.ready;
-  const extensionVersion = chrome.runtime.getManifest?.().version || '3.3.0';
+  const extensionVersion = chrome.runtime.getManifest?.().version || '3.4.0';
 
   // --- 0. AN TOÀN EXTENSION CONTEXT (TRÁNH LỖI INVALIDATED KHI RELOAD EXTENSION) ---
   function isExtensionValid() {
@@ -40,7 +40,23 @@
 
   let v3Settings = { ...DEFAULT_SETTINGS };
 
+  let drawerTheme = 'dark';
+
+  function applyDrawerTheme(value) {
+    drawerTheme = value === 'light' ? 'light' : 'dark';
+    const panel = document.getElementById('igt-v3-drawer-panel');
+    if (!panel) return;
+    panel.dataset.theme = drawerTheme;
+    panel.querySelector(`input[name="igt-theme"][value="${drawerTheme}"]`).checked = true;
+  }
+
   function loadSettings() {
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area === 'local' && changes.igt_drawer_theme) applyDrawerTheme(changes.igt_drawer_theme.newValue);
+    });
+    chrome.storage?.local?.get('igt_drawer_theme')?.then(values => {
+      applyDrawerTheme(values?.igt_drawer_theme);
+    }).catch(() => {});
     try {
       const gs = localStorage.getItem('__igt_ghost_story__');
       const gdm = localStorage.getItem('__igt_ghost_dm__');
@@ -1394,90 +1410,157 @@
     return parts[0];
   }
 
-  async function fetchHdHighlightCover(highlightId, fallbackUrl) {
-    if (!highlightId) return fallbackUrl;
-    if (hdAvatarCache.has('hl_' + highlightId)) {
-      return hdAvatarCache.get('hl_' + highlightId);
-    }
-
-    let hdUrl = fallbackUrl;
+  async function fetchHighlightCoverUrls(highlightId) {
+    if (!highlightId) return [];
     try {
-      const csrf = getCookie('csrftoken') || '';
       const res = await fetch(`https://www.instagram.com/api/v1/feed/reels_media/?reel_ids=highlight%3A${encodeURIComponent(highlightId)}`, {
         headers: {
-          'X-CSRFToken': csrf,
+          'X-CSRFToken': getCookie('csrftoken') || '',
           'X-IG-App-ID': '936619743392459',
           'X-Requested-With': 'XMLHttpRequest',
           'X-ASBD-ID': '129477'
         },
-        credentials: 'include'
+        credentials: 'include',
+        signal: AbortSignal.timeout(9000)
       });
-
-      if (res.ok) {
-        const j = await res.json();
-        const reelKey = 'highlight:' + highlightId;
-        const reel = j.reels?.[reelKey] || (j.reels ? Object.values(j.reels)[0] : null);
-        if (reel && reel.cover_media) {
-          const cover = reel.cover_media.cropped_image_version?.url || reel.cover_media.image_versions2?.candidates?.[0]?.url;
-          if (cover) hdUrl = cover;
-        }
-      }
-    } catch (_) { }
-
-    hdAvatarCache.set('hl_' + highlightId, hdUrl);
-    return hdUrl;
+      if (!res.ok) return [];
+      const data = await res.json();
+      const key = 'highlight:' + highlightId;
+      const reel = data.reels?.[key] || data.reels_media?.find(item => item.id === key);
+      const cover = reel?.cover_media;
+      return [
+        ...(cover?.image_versions2?.candidates || []).map(item => item.url),
+        cover?.cropped_image_version?.url
+      ];
+    } catch (_) { return []; }
   }
 
-  async function fetchHdAvatarInfo(username, fallbackUrl) {
-    if (!username) {
-      return {
-        username: '',
-        fullName: (IGT_I18N.t("VI_0059")),
-        hdUrl: fallbackUrl || '',
-        isVerified: false
-      };
+  async function fetchHdPhotoInfo(info) {
+    const username = (info.username || '').replace(/^@|\/$/g, '').trim();
+    const cacheKey = info.isHighlight ? 'cover:' + info.highlightId : 'avatar:' + username;
+    const cached = hdAvatarCache.get(cacheKey);
+    const result = { username, fullName: info.fullName || username, hdUrl: info.imgUrl, size: 0 };
+    const seen = new Set();
+    const targetSize = 1080;
+
+    // So sánh kích thước ảnh đã giải mã, kể cả khi URL "HD" thực tế chỉ là ảnh nhỏ.
+    async function compare(urls) {
+      await Promise.all(urls.map(async url => {
+        if (!url || seen.has(url)) return;
+        seen.add(url);
+        const img = new Image();
+        const timeout = setTimeout(() => img.removeAttribute('src'), 8000);
+        img.src = url;
+        try {
+          await img.decode();
+          const size = Math.min(img.naturalWidth, img.naturalHeight);
+          if (size > result.size) {
+            result.size = size;
+            result.width = img.naturalWidth;
+            result.height = img.naturalHeight;
+            result.hdUrl = url;
+          }
+        } catch (_) { /* URL hết hạn, giữ ảnh tốt nhất đã tải được. */ }
+        finally { clearTimeout(timeout); }
+      }));
     }
 
-    const cleanUname = username.replace(/^@|\/$/g, '').trim();
-    if (hdAvatarCache.has(cleanUname)) {
-      return hdAvatarCache.get(cleanUname);
+    if (cached?.source === info.imgUrl && cached.expires > Date.now()) {
+      await compare([cached.hdUrl]);
+      if (result.size) return cached;
     }
-
-    let hdUrl = fallbackUrl || '';
-    let fullName = cleanUname;
-    let isVerified = false;
-
+    if (info.isHighlight) {
+      const urls = await fetchHighlightCoverUrls(info.highlightId);
+      await compare([...urls, info.imgUrl]);
+      if (urls.includes(result.hdUrl) && result.size) {
+        hdAvatarCache.set(cacheKey, { ...result, source: info.imgUrl, expires: Date.now() + 300000 });
+      }
+      return result;
+    }
+    const versions = user => [
+      user.profile_pic_url_hd, user.hd_profile_pic_url_info?.url, user.profile_pic_url,
+      ...(Array.isArray(user.hd_profile_pic_versions) ? user.hd_profile_pic_versions.map(v => v.url) : [])
+    ];
+    const options = {
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken') || '',
+        'X-IG-App-ID': '936619743392459',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-ASBD-ID': '129477'
+      },
+      credentials: 'include',
+      signal: AbortSignal.timeout(9000)
+    };
+    const srcset = (info.imgEl?.srcset || '').split(/,\s*(?=https?:\/\/)/).map(entry => entry.trim().split(/\s+/)[0]);
+    const profile = currentProfileData?.username?.toLowerCase() === username.toLowerCase() ? currentProfileData : null;
+    const isAvatarUrl = url => typeof url === 'string' &&
+      /^https:\/\/(?:[\w-]+\.)+(?:cdninstagram\.com|fbcdn\.net|instagram\.com)\//i.test(url);
+    const profileUrl = isAvatarUrl(profile?.profilePicUrl) ? profile.profilePicUrl : null;
+    const originals = compare([info.imgUrl, info.imgEl?.src, profileUrl, ...srcset]);
+    let id = profile?.id;
+    const matches = user => typeof user?.username === 'string' && user.username.toLowerCase() === username.toLowerCase();
+    let missingProfile = false;
     try {
-      const csrf = getCookie('csrftoken') || '';
-      const res = await fetch(`https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(cleanUname)}`, {
-        headers: {
-          'X-CSRFToken': csrf,
-          'X-IG-App-ID': '936619743392459',
-          'X-Requested-With': 'XMLHttpRequest',
-          'X-ASBD-ID': '129477'
-        },
-        credentials: 'include'
-      });
-
+      const res = await fetch(`https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`, options);
+      missingProfile = res.status === 404;
       if (res.ok) {
-        const j = await res.json();
-        const u = j.data?.user || j.user;
-        if (u) {
-          hdUrl = u.profile_pic_url_hd || u.hd_profile_pic_url_info?.url || u.profile_pic_url || fallbackUrl;
-          fullName = u.full_name || cleanUname;
-          isVerified = Boolean(u.is_verified);
+        const data = await res.json();
+        const user = data.data?.user || data.user;
+        if (user && (!user.username || matches(user))) {
+          result.fullName = user.full_name || result.fullName;
+          id = user.pk || user.id || id;
+          await compare(versions(user));
         }
       }
-    } catch (_) { }
-
-    const result = {
-      username: cleanUname,
-      fullName: fullName,
-      hdUrl: hdUrl,
-      isVerified: isVerified
-    };
-
-    hdAvatarCache.set(cleanUname, result);
+    } catch (_) { /* Dùng ảnh trên trang nếu Instagram không trả về hồ sơ. */ }
+    await originals;
+    if (result.size < targetSize) {
+      // Dữ liệu trang có thể chứa cả người đăng nhập lẫn chủ hồ sơ.
+      // Chỉ đọc ID và URL từ cùng đối tượng có username khớp chính xác.
+      const pageUrls = new Set();
+      for (const script of document.querySelectorAll('script[type="application/json"], script[data-sjs]')) {
+        const raw = script.textContent;
+        if (!raw.includes('"username"') || !raw.toLowerCase().includes('"' + username.toLowerCase() + '"')) continue;
+        try {
+          JSON.parse(raw, (_, value) => {
+            if (matches(value)) {
+              const key = value.pk || value.id;
+              if (!id && /^\d+$/.test(key)) id = key;
+              for (const url of versions(value)) if (isAvatarUrl(url)) pageUrls.add(url);
+            }
+            return value;
+          });
+        } catch (_) { /* Một số script không phải JSON. */ }
+      }
+      await compare([...pageUrls]);
+    }
+    if (missingProfile && !id && result.size < targetSize && !options.signal.aborted) {
+      try {
+        const lookup = await fetch(`https://www.instagram.com/api/v1/web/search/topsearch/?context=blended&query=${encodeURIComponent(username)}`, options);
+        if (lookup.ok) {
+          const user = (await lookup.json()).users?.find(entry => matches(entry.user))?.user;
+          if (user) {
+            id = user.pk || user.id;
+            await compare(versions(user));
+          }
+        }
+      } catch (_) { /* Không dùng kết quả gần giống tên hồ sơ. */ }
+    }
+    if (result.size < targetSize && /^\d+$/.test(id) && !options.signal.aborted) {
+      try {
+        const extra = await fetch(`https://www.instagram.com/api/v1/users/${id}/info/`, options);
+        if (extra.ok) {
+          const json = await extra.json();
+          const details = json.user || json.data?.user;
+          if (details && (matches(details) || (!details.username && !missingProfile))) {
+            await compare(versions(details));
+          }
+        }
+      } catch (_) { /* Giữ bản đã tải khi không có ảnh lớn hơn. */ }
+    }
+    if (result.size >= targetSize) {
+      hdAvatarCache.set(cacheKey, { ...result, source: info.imgUrl, expires: Date.now() + 300000 });
+    }
     return result;
   }
 
@@ -1718,7 +1801,7 @@
           <button type="button" id="igt-hd-close-btn" class="igt-hd-close-btn" title="${IGT_I18N.html("VI_0068")}">✕</button>
         </div>
 
-        <!-- Main Image Area (Luôn bo tròn) -->
+        <!-- Main Image Area -->
         <div class="igt-hd-avatar-body">
           <div class="igt-hd-avatar-img-wrap">
             <div id="igt-hd-img-spinner" class="igt-hd-center-spinner"></div>
@@ -1757,43 +1840,36 @@
 
     let currentHdUrl = initialSrc;
 
-    // Xử lý nạp ảnh chất lượng cao
-    if (info.isHighlight && info.highlightId) {
-      fetchHdHighlightCover(info.highlightId, initialSrc).then(hdCover => {
-        currentHdUrl = hdCover || initialSrc;
-        const preloader = new Image();
-        preloader.src = currentHdUrl;
-        preloader.onload = () => {
-          if (!document.body.contains(modal)) return;
-          modalImg.src = currentHdUrl;
-          if (spinner) spinner.style.display = 'none';
-        };
-        preloader.onerror = () => {
-          if (!document.body.contains(modal)) return;
-          if (spinner) spinner.style.display = 'none';
-        };
-      });
-    } else if (info.username) {
-      fetchHdAvatarInfo(info.username, initialSrc).then(res => {
-        currentHdUrl = res.hdUrl || initialSrc;
-        if (fullNameEl && res.fullName && !info.isHighlight) fullNameEl.innerText = res.fullName;
-        if (usernameEl && res.username && !info.isHighlight) usernameEl.innerText = `@${res.username}`;
-
-        const preloader = new Image();
-        preloader.src = currentHdUrl;
-        preloader.onload = () => {
-          if (!document.body.contains(modal)) return;
-          modalImg.src = currentHdUrl;
-          if (spinner) spinner.style.display = 'none';
-        };
-        preloader.onerror = () => {
-          if (!document.body.contains(modal)) return;
-          if (spinner) spinner.style.display = 'none';
-        };
-      });
-    } else {
-      if (spinner) spinner.style.display = 'none';
-    }
+    modal.classList.add('igt-avatar-photo');
+    const zoom = document.createElement('button');
+    zoom.type = 'button';
+    zoom.className = 'igt-avatar-zoom';
+    modalImg.replaceWith(zoom);
+    zoom.append(modalImg);
+    const setZoom = expanded => {
+      modal.classList.toggle('igt-avatar-expanded', expanded);
+      const label = info.isHighlight ? (expanded ? 'coverRestore' : 'coverZoom') : (expanded ? 'avatarRestore' : 'avatarZoom');
+      zoom.title = IGT_I18N.t(label);
+      zoom.setAttribute('aria-label', zoom.title);
+    };
+    setZoom(false);
+    zoom.onclick = () => setZoom(!modal.classList.contains('igt-avatar-expanded'));
+    btnDownload.disabled = true;
+    fetchHdPhotoInfo(info).then(res => {
+      if (!modal.isConnected) return;
+      currentHdUrl = res.hdUrl;
+      if (!info.isHighlight) {
+        fullNameEl.textContent = res.fullName;
+        usernameEl.textContent = '@' + res.username;
+      }
+      modalImg.src = currentHdUrl;
+      if (res.size) {
+        btnDownload.querySelector('span').textContent = `${downloadBtnText} · ${res.width} × ${res.height} px`;
+      }
+    }).finally(() => {
+      spinner.style.display = 'none';
+      btnDownload.disabled = false;
+    });
 
     if (btnDownload) {
       btnDownload.onclick = (e) => {
@@ -1804,7 +1880,7 @@
           downloadImageDirect(currentHdUrl, `highlight_${safeTitle}_cover.jpg`);
         } else {
           const uname = info.username || 'instagram_user';
-          downloadImageDirect(currentHdUrl, `avatar_${uname}_1080p.jpg`);
+          downloadImageDirect(currentHdUrl, `avatar_${uname}.jpg`);
         }
       };
     }
@@ -3010,6 +3086,26 @@
           </div>
         </section>
 
+        <section class="igt-v3-section-group" aria-labelledby="igt-theme-label">
+          <div class="igt-v3-section">
+            <div class="igt-v3-grid-row">
+              <div class="igt-v3-feature-col">
+                <span class="igt-v3-feat-name" id="igt-theme-label">${IGT_I18N.html('drawerTheme')}</span>
+                <div class="igt-theme-control" role="radiogroup" aria-labelledby="igt-theme-label">
+                  <label>
+                    <input type="radio" name="igt-theme" value="light">
+                    <span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>${IGT_I18N.html('themeLight')}</span>
+                  </label>
+                  <label>
+                    <input type="radio" name="igt-theme" value="dark">
+                    <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>${IGT_I18N.html('themeDark')}</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- SECTION 3: CHẾ ĐỘ XEM NÂNG CAO (ĐÃ ẨN & COMMENT THEO YÊU CẦU ĐỂ TỐI ƯU TẢI TRANG) -->
         <!--
         <div class="igt-v3-section-group igt-v3-watchlist-section" style="display: none !important;">
@@ -3069,6 +3165,17 @@
     `;
 
     document.body.appendChild(drawer);
+    applyDrawerTheme(drawerTheme);
+    drawer.querySelector('.igt-theme-control').addEventListener('change', async event => {
+      const previous = drawerTheme;
+      applyDrawerTheme(event.target.value);
+      try {
+        await chrome.storage.local.set({ igt_drawer_theme: drawerTheme });
+      } catch (_) {
+        applyDrawerTheme(previous);
+        alert(IGT_I18N.t('themeSaveError'));
+      }
+    });
     const unsendDetail = document.createElement('section');
     unsendDetail.id = 'igt-unsend-detail';
     unsendDetail.hidden = true;
@@ -5066,6 +5173,67 @@
     }
   }
 
+  // Chỉ tạo các phần tử Markdown được hỗ trợ. HTML từ GitHub luôn là văn bản.
+  function appendReleaseText(parent, text) {
+    const tokens = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi;
+    let cursor = 0;
+    for (const match of text.matchAll(tokens)) {
+      parent.append(text.slice(cursor, match.index));
+      const [, code, bold, italic, label, url] = match;
+      const node = document.createElement(url ? 'a' : code ? 'code' : bold ? 'strong' : 'em');
+      if (url) {
+        node.href = url;
+        node.target = '_blank';
+        node.rel = 'noopener noreferrer';
+        appendReleaseText(node, label);
+      } else {
+        node.textContent = code || bold || italic;
+      }
+      parent.append(node);
+      cursor = match.index + match[0].length;
+    }
+    parent.append(text.slice(cursor));
+  }
+
+  function renderReleaseNotes(container, notes) {
+    const content = document.createDocumentFragment();
+    let list = null;
+    let block = null;
+    for (const raw of notes.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line.startsWith('```')) {
+        list = null;
+        block = block ? null : document.createElement('pre');
+        if (block) content.append(block);
+        continue;
+      }
+      if (block) {
+        block.append(raw + '\n');
+        continue;
+      }
+      const item = /^(?:[-*+]|(\d+)[.)])\s+(.+)$/.exec(line);
+      if (item) {
+        const type = item[1] ? 'ol' : 'ul';
+        if (list?.localName !== type) {
+          list = document.createElement(type);
+          if (item[1]) list.start = Number(item[1]);
+          content.append(list);
+        }
+        const li = document.createElement('li');
+        appendReleaseText(li, item[2]);
+        list.append(li);
+        continue;
+      }
+      list = null;
+      if (!line) continue;
+      const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+      const node = document.createElement(heading ? (heading[1].length <= 2 ? 'h3' : 'h4') : 'p');
+      appendReleaseText(node, heading ? heading[2] : line);
+      content.append(node);
+    }
+    container.replaceChildren(content);
+  }
+
   async function refreshReleaseNotice(panel) {
     try {
       const release = await chrome.runtime.sendMessage({ action: 'check_release' });
@@ -5080,7 +5248,7 @@
       const link = info.querySelector('a');
       link.href = 'https://github.com/khoaab112/InstaTweaks/releases/tag/' + encodeURIComponent(release.tag);
       link.textContent = IGT_I18N.t('viewRelease', 'v' + release.version);
-      info.querySelector('div').textContent = release.notes;
+      renderReleaseNotes(info.querySelector('div'), release.notes || '');
     } catch (_) { /* Không chặn mở bảng khi service worker chưa sẵn sàng. */ }
   }
 

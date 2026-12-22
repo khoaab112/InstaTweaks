@@ -24,7 +24,13 @@
   const fixtureErrors = [];
   addEventListener('error', event => fixtureErrors.push(event.message));
   addEventListener('unhandledrejection', event => fixtureErrors.push(String(event.reason)));
-  history.replaceState({}, '', '/');
+  const measureStartup = location.search === '?music-start';
+  history.replaceState({}, '', measureStartup ? '/p/FeedSongOne/' : '/');
+  if (measureStartup) {
+    document.getElementById('previous-video').remove();
+    document.getElementById('next-video').remove();
+    document.getElementById('song-two').remove();
+  }
   Object.assign(window.chrome ??= {}, {
     runtime: { id: 'feed-audio-test', getURL: path => '/' + path },
     storage: {
@@ -47,6 +53,25 @@
     code, audioUrl: fixtureAudioUrl, title: 'Fixture audio', artist: 'Test', startTimeMs: 0, clipDurationMs: 20000
   })));
   document.body.append(cache);
+  const startAt = performance.now();
+  const starts = [];
+  const playCalls = [];
+  if (measureStartup) {
+    addEventListener('__IG_CONTENT_READY__', () => {
+      const [track] = JSON.parse(cache.textContent);
+      dispatchEvent(new CustomEvent('__IG_AUDIO_FOUND__', { detail: track }));
+    });
+    window.Audio = class extends Audio {
+      play() {
+        playCalls.push(performance.now());
+        return super.play();
+      }
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('playing', () => starts.push(performance.now()), { once: true });
+      }
+    };
+  }
 </script>
 <script src="/scripts/i18n_messages.js"></script>
 <script src="/scripts/i18n.js"></script>
@@ -63,6 +88,39 @@
     let mutations;
     try {
       const one = document.getElementById('song-one'), two = document.getElementById('song-two');
+      if (measureStartup) {
+        await wait(() => starts.length, 'direct playback');
+        timings.directMs = Math.round(starts[0] - startAt);
+        timings.directPlayCallMs = Math.round(playCalls[0] - startAt);
+        const first = one.querySelector('.ig-music-feed-bar')._audio;
+        const timeLabel = one.querySelector('.ig-feed-cur-time');
+        dispatchEvent(new CustomEvent('__IG_AUDIO_FOUND__', { detail: JSON.parse(cache.textContent)[0] }));
+        assert(timeLabel.isConnected && playCalls.length === 1, 'duplicate track keeps the player and starts only once');
+        history.replaceState({}, '', '/p/FeedSongTwo/');
+        const second = document.createElement('article');
+        second.innerHTML = '<a href="/p/FeedSongTwo/">Post two</a><img alt="Second photo"><section></section>';
+        const changeAt = performance.now();
+        one.replaceWith(second);
+        dispatchEvent(new Event('__IG_NAVIGATED__'));
+        await wait(() => starts.length === 2, 'next post playback');
+        timings.navigationMs = Math.round(starts[1] - changeAt);
+        timings.navigationPlayCallMs = Math.round(playCalls[1] - changeAt);
+        assert(first.paused, 'previous song stops when the next post opens');
+        const bar = second.querySelector('.ig-music-feed-bar');
+        assert(!bar._audio.paused, 'new song is playing');
+        bar.querySelector('.ig-feed-speaker-btn').click();
+        history.replaceState({}, '', '/p/FeedSongOne/');
+        second.replaceWith(one.cloneNode(false));
+        document.querySelector('article').innerHTML = '<a href="/p/FeedSongOne/">One</a><section></section>';
+        dispatchEvent(new Event('__IG_NAVIGATED__'));
+        await wait(() => document.querySelector('.ig-music-feed-bar')?._audio, 'muted post binding');
+        await sleep(450);
+        assert(starts.length === 2, 'muted session stays silent');
+        assert(document.querySelector('.ig-music-feed-bar')._audio.preload === 'none', 'no speculative audio fetch after muting');
+        assert(!fixtureErrors.length, 'no startup errors');
+        window.feedAudioTestResult = { passed: output.length, failed: 0, timings, output };
+        return;
+      }
       const video = document.getElementById('next-video');
       await wait(() => one.querySelector('.ig-music-feed-bar')?._audio, 'first audio binding');
       const firstBar = one.querySelector('.ig-music-feed-bar'), firstAudio = firstBar._audio;
@@ -95,6 +153,112 @@
         'next music post survives another 6 seconds without interruption');
       assert(fixtureErrors.length === 0, 'no uncaught browser runtime errors');
       firstAudio.pause(); secondAudio.pause(); URL.revokeObjectURL(fixtureAudioUrl);
+      clearInterval(mutations);
+      const downloads = [];
+      chrome.runtime.sendMessage = (message, done) => {
+        downloads.push(message);
+        done({ success: true });
+      };
+      const media = [
+        { type: 'image', url: location.origin + '/first.jpg' },
+        { type: 'video', url: location.origin + '/second.mp4' },
+        { type: 'image', url: location.origin + '/third.jpg' }
+      ];
+      let items = media;
+      addEventListener('__IG_REQUEST_POST_MEDIA__', event => {
+        const shortcode = event.detail.shortcode;
+        dispatchEvent(new CustomEvent('__IG_POST_MEDIA_FOUND__', { detail: { shortcode, items } }));
+      });
+      const openChoices = async () => {
+        two.querySelector('.ig-feed-download-btn').click();
+        await wait(() => document.querySelector('.btn-current'), 'download choices');
+        return document.querySelector('.ig-download-dialog');
+      };
+      history.replaceState({}, '', '/p/FeedSongTwo/?img_index=2');
+      let dialog = await openChoices();
+      assert(dialog.querySelector('.btn-current').textContent.includes('Video 2') &&
+        dialog.querySelector('.ig-dl-all-heading').textContent.includes('3') &&
+        dialog.querySelector('.btn-zip') && dialog.querySelector('.btn-individual'), 'current video separated from both whole-post options');
+      dialog.querySelector('.btn-current').click();
+      await wait(() => downloads.length, 'video download');
+      assert(downloads.length === 1 && downloads[0].url === media[1].url && downloads[0].filename.endsWith('_2.mp4'), 'only the current video downloads');
+      await wait(() => !two.querySelector('.ig-feed-download-btn')._isDownloading, 'download reset');
+      history.replaceState({}, '', '/');
+      const img = two.querySelector('img');
+      const rail = document.createElement('div');
+      rail.style.cssText = 'overflow:hidden;width:400px';
+      img.replaceWith(rail);
+      rail.innerHTML = '<div style="display:flex;width:800px;transform:translateX(-400px)"><img src="/first.jpg"><img src="/third.jpg?size=small"></div>';
+      dialog = await openChoices();
+      assert(!dialog.querySelector('.btn-current').disabled, 'active feed image identified without URL index');
+      dialog.querySelector('.btn-current').click();
+      await wait(() => downloads.length === 2, 'image download');
+      assert(downloads[1].url === media[2].url && downloads[1].filename.endsWith('_3.jpg'), 'feed chooses visible photo despite clipped neighbor and different resolution');
+      await wait(() => !two.querySelector('.ig-feed-download-btn')._isDownloading, 'download reset');
+      history.replaceState({}, '', '/p/FeedSongTwo/?img_index=3');
+      items = [{...media[0], slideIndex: 0}, {...media[2], slideIndex: 2}];
+      dialog = await openChoices();
+      assert(dialog.querySelector('.btn-current').textContent.includes('3'), 'missing slide does not shift current index');
+      dialog.querySelector('.ig-dl-close-btn').click();
+      items = media;
+      dialog = await openChoices();
+      dialog.querySelector('.btn-individual').click();
+      await wait(() => downloads.length === 5, 'all files');
+      assert(media.every((item, index) => downloads[index + 2].url === item.url), 'whole-post individual download retains order');
+      await wait(() => !two.querySelector('.ig-feed-download-btn')._isDownloading, 'download reset');
+      const originalFetch = window.fetch;
+      const fetched = [];
+      let archive;
+      window.fetch = async url => {
+        fetched.push(url);
+        return new Response('fixture media');
+      };
+      document.addEventListener('click', e => {
+        if (e.target.download?.endsWith('.zip')) {
+          e.preventDefault();
+          archive = originalFetch(e.target.href).then(res => res.arrayBuffer());
+        }
+      }, true);
+      dialog = await openChoices();
+      dialog.querySelector('.btn-zip').click();
+      await wait(() => archive, 'whole post ZIP');
+      window.fetch = originalFetch;
+      const zip = new DataView(await archive);
+      assert(zip.getUint16(zip.byteLength - 12, true) === 3 && fetched.length === 3, 'ZIP contains all three files');
+      await wait(() => !two.querySelector('.ig-feed-download-btn')._isDownloading, 'ZIP reset');
+      history.replaceState({}, '', '/');
+      rail.replaceWith(img);
+      items = [media[0]];
+      two.querySelector('.ig-feed-download-btn').click();
+      await wait(() => downloads.length === 6, 'single image download');
+      assert(!document.querySelector('.ig-download-dialog') && downloads[5].url === media[0].url, 'single file still downloads directly');
+      await wait(() => !two.querySelector('.ig-feed-download-btn')._isDownloading, 'single file reset');
+      items = Array.from({ length: 8 }, (_, index) => ({
+        type: 'video', mediaId: String(index + 1), url: location.origin + '/clip-' + (index + 1) + '.mp4'
+      }));
+      img.replaceWith(rail);
+      rail.innerHTML = '<ul style="margin:0;padding:0;width:3200px;transform:translateX(-1600px)"><li style="width:400px;transform:translateX(1600px)"><video muted preload="none" style="width:400px;height:320px"></video></li></ul>';
+      const currentVideo = rail.querySelector('video');
+      rail.insertAdjacentHTML('beforeend', '<button aria-label="Next"></button>');
+      const localVideo = URL.createObjectURL(new Blob([], { type: 'video/mp4' }));
+      currentVideo.src = localVideo;
+      dialog = await openChoices();
+      assert(dialog.querySelector('.btn-current').textContent.includes('Video 5'), 'virtualized carousel identifies fifth blob video out of eight');
+      dialog.querySelector('.ig-dl-close-btn').click();
+      rail.querySelector('ul').style.cssText = 'width:400px;margin:0;padding:0';
+      rail.querySelector('li').style.transform = 'none';
+      currentVideo.addEventListener('__IG_REQUEST_SLIDE_VIDEO__', () => {
+        currentVideo.dispatchEvent(new CustomEvent('__IG_SLIDE_VIDEO__', {
+          detail: { mediaId: '7', url: location.origin + '/other-quality.mp4' }
+        }));
+      }, { once: true });
+      dialog = await openChoices();
+      assert(dialog.querySelector('.btn-current').textContent.includes('Video 7'), 'video identity resolves without a slide number or poster');
+      dialog.querySelector('.btn-current').click();
+      await wait(() => downloads.length === 7, 'current blob video download');
+      assert(downloads[6].url === items[6].url && downloads[6].filename.endsWith('_7.mp4'), 'only the seventh video downloads, not the first');
+      URL.revokeObjectURL(localVideo);
+      assert(fixtureErrors.length === 0, 'no carousel download runtime errors');
       window.feedAudioTestResult = { passed: output.length, failed: 0, timings, output };
     } catch (error) {
       window.feedAudioTestResult = { passed: output.length, failed: 1, timings, output, error: error.message, runtimeErrors: fixtureErrors };

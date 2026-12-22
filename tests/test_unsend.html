@@ -23,7 +23,11 @@
         onMessage: { addListener(listener) { archiveWorkerListener = listener; } },
         sendMessage(message) { return sendToFixtureWorker(message, fixtureOrigin); }
       },
-      storage: { local: { set: async () => {} } }
+      storage: { local: {
+        get: async key => key === 'igtReleaseCache'
+          ? { igtReleaseCache: { release: null, retryAt: Date.now() + 60000 } } : {},
+        set: async () => {}
+      } }
     });
     function sendToFixtureWorker(message, origin) {
       return new Promise(resolve => archiveWorkerListener(message, { id: chrome.runtime.id, origin, tab: { id: 1 } }, resolve));

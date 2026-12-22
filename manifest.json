@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "InstaTweaks 3.3 - Ultimate Instagram Suite",
-  "version": "3.3.0",
+  "name": "InstaTweaks 3.4 - Ultimate Instagram Suite",
+  "version": "3.4.0",
   "description": "__MSG_extensionDescription__",
   "icons": {
     "16": "icons/icon16.png",
@@ -9,7 +9,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "InstaTweaks 3.3",
+    "default_title": "InstaTweaks 3.4",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

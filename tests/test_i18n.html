@@ -21,11 +21,15 @@
       storage: {
         local: {
           get: async (keys, callback) => {
-            const values = { igt_language: localStorage.getItem('__igt_language__') };
+            const values = { igt_language: localStorage.getItem('__igt_language__'), igt_drawer_theme: sessionStorage.getItem('theme') };
             callback?.(values);
             return values;
           },
           set: async values => {
+            if (values.igt_drawer_theme) {
+              sessionStorage.setItem('theme', values.igt_drawer_theme);
+              storageListeners.forEach(listener => listener({ igt_drawer_theme: { newValue: values.igt_drawer_theme } }, 'local'));
+            }
             if (values.igt_language) {
               localStorage.setItem('__igt_language__', values.igt_language);
               storageListeners.forEach(listener => listener({ igt_language: { newValue: values.igt_language } }, 'local'));
@@ -62,7 +66,11 @@
         const badge = panel.querySelector('#igt-release-btn');
         const info = panel.querySelector('#igt-release-info');
         check(badge.hidden && info.hidden, 'release notice starts hidden');
-        const notes = 'New feature\n<img src=x>';
+        const notes = [
+          '## 🚀 InstaTweaks v3.10.0', '### ✨ Tính năng mới', '- **Một thư mục**', '- *Story*',
+          '', '### 📥 Cập nhật', '1. [**GitHub**](https://github.com/)', '2. Mở `chrome://extensions/`',
+          '```js', 'const x = 1;', '```', '<img src=x>', '[bad](javascript:alert(1))'
+        ].join('\r\n');
         chrome.runtime.sendMessage = async message => message.action === 'check_release'
           ? { version: '3.10.0', tag: 'v3.10.0', notes } : null;
         const nav = document.querySelector('#igt-v3-sidebar-nav-btn') || document.body.appendChild(document.createElement('button'));
@@ -72,11 +80,28 @@
         check(!badge.hidden && badge.textContent === (secondPhase ? 'Có bản mới' : 'Update available'), 'localized release notice');
         check(badge.offsetTop < 50 && badge.getBoundingClientRect().right <= panel.querySelector('#igt-v3-close-btn').getBoundingClientRect().left, 'notice fits header');
         badge.click();
-        check(!info.hidden && info.querySelector('div').textContent === notes && !info.querySelector('img'), 'release notes displayed as text');
+        check(!info.hidden && info.querySelector('h3').textContent === '🚀 InstaTweaks v3.10.0' && info.querySelectorAll('h4').length === 2, 'Markdown release headings');
+        check(info.querySelector('ul strong').textContent === 'Một thư mục' && info.querySelector('ul em').textContent === 'Story', 'formatted bullet list');
+        check(info.querySelectorAll('ol li').length === 2 && getComputedStyle(info.querySelector('ol li')).listStyleType === 'decimal', 'numbered update steps');
+        check(info.querySelector('ol a strong').textContent === 'GitHub' && info.querySelector('code').textContent === 'chrome://extensions/' && info.querySelector('pre').textContent.trim() === 'const x = 1;', 'Markdown links and code');
+        check(!info.querySelector('img') && info.textContent.includes('<img src=x>') && info.querySelectorAll('a').length === 2, 'HTML and unsafe links stay inert');
         check(info.querySelector('a').href === 'https://github.com/khoaab112/InstaTweaks/releases/tag/v3.10.0', 'link to matching release');
         badge.click();
         check(info.hidden, 'release notes collapse');
         const row = select.closest('section');
+        const light = panel.querySelector('input[name="igt-theme"][value="light"]');
+        const dark = panel.querySelector('input[name="igt-theme"][value="dark"]');
+        check(row.nextElementSibling.contains(light) && light.closest('section').scrollWidth <= panel.clientWidth, 'theme control fits below language');
+        check(panel.dataset.theme === (secondPhase ? 'light' : 'dark') && (secondPhase ? light : dark).checked, 'default dark and restored light after reload');
+        light.click();
+        check(getComputedStyle(panel).backgroundColor === 'rgb(246, 246, 249)' && sessionStorage.getItem('theme') === 'light', 'light mode applied and saved');
+        check(getComputedStyle(panel.querySelector('.igt-v3-feat-name')).color === 'rgb(32, 32, 40)', 'readable light text');
+        if (secondPhase) {
+          dark.click();
+          check(panel.dataset.theme === 'dark' && sessionStorage.getItem('theme') === 'dark', 'switch back to dark');
+          await chrome.storage.local.set({ igt_drawer_theme: 'light' });
+          check(light.checked && panel.dataset.theme === 'light', 'theme responds to changes from another tab');
+        }
         const display = document.querySelector('#igt-display-heading').closest('section');
         check(display.nextElementSibling === row, 'language row follows display settings');
         check(select.getBoundingClientRect().width > 0 && row.scrollWidth <= panel.clientWidth, 'language select fits the drawer');
@@ -89,6 +114,92 @@
           select.dispatchEvent(new Event('change', { bubbles: true }));
           return;
         }
+        document.querySelector('#igt-v3-close-btn').click();
+        history.replaceState(null, '', '/avatar_test/');
+        const photo = size => {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = size;
+          return canvas.toDataURL('image/jpeg');
+        };
+        const avatar = new Image(100, 100);
+        avatar.alt = 'Profile picture';
+        avatar.src = photo(150);
+        document.querySelector('main').append(avatar);
+        await avatar.decode();
+        let offline = true, requests = 0;
+        const originalFetch = window.fetch;
+        window.fetch = async (url, options) => {
+          if (!String(url).startsWith('https://www.instagram.com/api/v1/users/')) return originalFetch(url, options);
+          requests++;
+          if (offline) throw Error('Offline');
+          const user = url.includes('web_profile_info')
+            ? { id: '123', profile_pic_url_hd: photo(320), hd_profile_pic_url_info: { url: photo(480) } }
+            : { hd_profile_pic_versions: [{ url: photo(1080) }, { url: photo(640) }] };
+          return Response.json({ user });
+        };
+        const preview = async (cover = null) => {
+          if (cover) {
+            cover.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+            document.querySelector('#igt-avatar-hover-popover').click();
+          } else {
+            avatar.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+          }
+          const img = document.querySelector('#igt-hd-modal-img');
+          if (!img) throw Error('Missing avatar preview');
+          for (let i = 0; i < 100 && document.querySelector('#igt-hd-btn-download').disabled; i++) {
+            await new Promise(resolve => setTimeout(resolve, 20));
+          }
+          await img.decode();
+          const width = img.naturalWidth;
+          const zoom = img.closest('button');
+          const normalWidth = img.clientWidth;
+          check(normalWidth >= 400 && getComputedStyle(img).objectFit === 'contain' && getComputedStyle(img).borderRadius === '0px', 'photo fills the viewer without cropping, source ' + width);
+          if (cover) check(zoom.title === IGT_I18N.t('coverZoom') && document.querySelector('#igt-hd-modal-fullname').textContent.includes('Travel'), 'cover keeps its own title and zoom label');
+          check(document.querySelector('#igt-hd-btn-download').textContent.includes(width + ' × ' + width), 'actual image dimensions shown');
+          zoom.click();
+          check(img.clientHeight === innerHeight && img.clientWidth === innerWidth, 'photo expands to viewport');
+          zoom.click();
+          check(img.clientWidth === normalWidth, 'second click restores viewer');
+          document.querySelector('#igt-hd-close-btn').click();
+          return width;
+        };
+        check(await preview() === 150, 'avatar keeps the page image when offline');
+        offline = false;
+        check(await preview() === 1080, 'avatar retries after failure and uses largest decoded image');
+        const count = requests;
+        check(await preview() === 1080 && count === requests, 'avatar reuses the high resolution result');
+        history.replaceState(null, '', '/avatar_fallback/');
+        const embedded = document.createElement('script');
+        embedded.type = 'application/json';
+        embedded.textContent = JSON.stringify([{ username: 'viewer', id: '456' }, { username: 'avatar_fallback', pk: '789' }]);
+        document.body.append(embedded);
+        window.fetch = async url => {
+          if (url.includes('web_profile_info')) return new Response(null, { status: 404 });
+          if (url.includes('/789/info/')) return Response.json({ user: { username: 'avatar_fallback', hd_profile_pic_url_info: { url: photo(720) } } });
+          if (url.includes('topsearch')) return Response.json({ users: [{ user: { username: 'avatar_fallback2', pk: '456' } }, { user: { username: 'avatar_fallback', pk: '789' } }] });
+          return new Response(null, { status: 404 });
+        };
+        check(await preview() === 720, '404 uses the matching embedded profile ID');
+        embedded.remove();
+        check(await preview() === 720, '404 without embedded data finds only the exact username');
+        const link = document.createElement('a');
+        link.href = '/stories/highlights/123/';
+        const cover = new Image(80, 80);
+        cover.alt = 'Travel';
+        cover.src = photo(100);
+        link.append(cover);
+        document.querySelector('main').append(link);
+        await cover.decode();
+        window.fetch = async () => Response.json({ reels: { 'highlight:123': { cover_media: {
+          cropped_image_version: { url: photo(150) },
+          image_versions2: { candidates: [{ url: photo(320) }, { url: photo(900) }] }
+        } } } });
+        check(await preview(cover) === 900, 'Highlight viewer chooses largest cover over cropped thumbnail');
+        link.href = '/stories/highlights/456/';
+        window.fetch = async () => new Response(null, { status: 404 });
+        check(await preview(cover) === 100, 'Highlight viewer can zoom the page image when unavailable');
+        window.fetch = originalFetch;
+        check(!fixtureErrors.length, 'avatar preview has no runtime errors');
         window.i18nTestResult = { passed: output.length, failed: 0, output };
       } catch (error) {
         window.i18nTestResult = { passed: output.length, failed: 1, error: error.message, runtimeErrors: fixtureErrors, output };

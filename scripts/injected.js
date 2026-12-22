@@ -839,9 +839,7 @@
 
     if (track.code) {
       discoveredTracks.set(`code_${track.code}`, track);
-    }
-    if (activePageShortcode) {
-      discoveredTracks.set(`code_${activePageShortcode}`, track);
+      noAudioSet.delete(track.code);
     }
 
     syncCacheToDOM();
@@ -893,34 +891,34 @@
 
     // 1. Carousel media (REST items / v1 API)
     if (Array.isArray(post.carousel_media) && post.carousel_media.length > 0) {
-      for (const item of post.carousel_media) {
+      for (const [slideIndex, item] of post.carousel_media.entries()) {
         const isVid = item.media_type === 2 || item.is_video === true || Boolean(item.video_versions?.length || item.video_url || item.video_resources?.length);
         if (isVid) {
           const vidUrl = getBestVidUrl(item.video_versions) || getBestVidUrl(item.video_resources) || item.video_url;
           if (vidUrl) {
-            items.push({ type: 'video', url: vidUrl });
+            items.push({ type: 'video', url: vidUrl, slideIndex, mediaId: item.pk || item.id, poster: item.image_versions2?.candidates?.[0]?.url || item.display_url });
             continue;
           }
         }
         const imgUrl = getBestImgUrl(item.image_versions2?.candidates) || getBestImgUrl(item.display_resources) || item.display_url;
-        if (imgUrl) items.push({ type: 'image', url: imgUrl });
+        if (imgUrl) items.push({ type: 'image', url: imgUrl, slideIndex });
       }
     }
     // 2. Carousel media (GraphQL edge_sidecar_to_children)
     else if (Array.isArray(post.edge_sidecar_to_children?.edges) && post.edge_sidecar_to_children.edges.length > 0) {
-      for (const edge of post.edge_sidecar_to_children.edges) {
+      for (const [slideIndex, edge] of post.edge_sidecar_to_children.edges.entries()) {
         const node = edge?.node;
         if (!node) continue;
         const isVid = node.is_video || Boolean(node.video_url || node.video_resources?.length || node.video_versions?.length);
         if (isVid) {
           const vidUrl = getBestVidUrl(node.video_versions) || getBestVidUrl(node.video_resources) || node.video_url;
           if (vidUrl) {
-            items.push({ type: 'video', url: vidUrl });
+            items.push({ type: 'video', url: vidUrl, slideIndex, mediaId: node.pk || node.id, poster: node.display_url || node.image_versions2?.candidates?.[0]?.url });
             continue;
           }
         }
         const imgUrl = getBestImgUrl(node.display_resources) || getBestImgUrl(node.image_versions2?.candidates) || node.display_url;
-        if (imgUrl) items.push({ type: 'image', url: imgUrl });
+        if (imgUrl) items.push({ type: 'image', url: imgUrl, slideIndex });
       }
     }
     // 3. Bài viết đơn lẻ (Single Post / Reel):
@@ -2091,7 +2089,7 @@
     }
 
     window.dispatchEvent(new CustomEvent('__IG_NAVIGATED__'));
-    setTimeout(checkCurrentUrlPost, 80);
+    queueMicrotask(checkCurrentUrlPost);
     setTimeout(checkCurrentStoryUrl, 100);
   }
 
@@ -2186,6 +2184,7 @@
             for (const track of found.values()) {
               dispatchTrack(track);
             }
+            if (targetShortcode && discoveredTracks.has(`code_${targetShortcode}`)) return;
           }
           cur = cur.return;
         }
@@ -2318,11 +2317,8 @@
 
     scanReactFibers(shortcode);
 
-    const nowFound = discoveredTracks.get(shortcode) || discoveredTracks.get(`code_${shortcode}`);
-    if (nowFound) {
-      window.dispatchEvent(new CustomEvent('__IG_AUDIO_FOUND__', { detail: nowFound }));
-      return;
-    }
+    // dispatchTrack đã gửi sự kiện ngay trong lúc quét.
+    if (discoveredTracks.has(`code_${shortcode}`)) return;
 
     fetchDirectPostMusic(shortcode);
   });
@@ -2369,6 +2365,30 @@
   });
 
   // Lấy media trực tiếp từ React Fiber của video đang xem (Hoạt động trên Reels / Feed / Explore / Dialog)
+  // Chỉ đọc dữ liệu gắn với video được chọn, không tìm video đầu tiên của cả bài.
+  document.addEventListener('__IG_REQUEST_SLIDE_VIDEO__', event => {
+    const video = event.target;
+    if (!(video instanceof HTMLVideoElement)) return;
+    const key = Object.keys(video).find(k => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'));
+    let fiber = video[key];
+    for (let depth = 0; fiber && depth < 40; depth++, fiber = fiber.return) {
+      if (fiber.type === 'ul' || fiber.type === 'article') break;
+      const p = fiber.memoizedProps;
+      if (!p) continue;
+      for (const raw of [p.media, p.item, p.videoData, p.video, p.playbackSource, p.post]) {
+        const node = raw?.media || raw?.node || raw;
+        if (!node || node.carousel_media || node.edge_sidecar_to_children) continue;
+        const file = extractMediaFromPostNode(node).find(item => item.type === 'video' && isValidVideoMp4Url(item.url));
+        const mediaId = node.pk || node.id;
+        if (!file && !(mediaId && (node.is_video || node.media_type === 2 || node.__typename === 'GraphVideo'))) continue;
+        video.dispatchEvent(new CustomEvent('__IG_SLIDE_VIDEO__', {
+          detail: { url: file?.url, mediaId }
+        }));
+        return;
+      }
+    }
+  }, true);
+
   function findActiveVideoMedia(targetIdx = -1) {
     const targetVid = document.querySelector('video[data-ig-target-video="true"]') ||
       Array.from(document.querySelectorAll('video')).find(v => {
@@ -4127,7 +4147,7 @@
   setTimeout(checkCurrentStoryUrl, 800);
 
   window.addEventListener('__IG_CONTENT_READY__', () => {
-    for (const track of discoveredTracks.values()) {
+    for (const track of new Set(discoveredTracks.values())) {
       window.dispatchEvent(new CustomEvent('__IG_AUDIO_FOUND__', { detail: track }));
     }
     scanScriptTags();

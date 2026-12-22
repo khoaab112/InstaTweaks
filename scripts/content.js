@@ -63,13 +63,15 @@
     showBadge: true
   };
 
-  if (chrome?.storage?.sync) {
+  const settingsReady = new Promise(resolve => {
+    if (!chrome?.storage?.sync) return resolve();
     chrome.storage.sync.get(['autoplay', 'autoUnmute', 'volume', 'loop', 'showBadge'], (items) => {
       if (items.autoplay !== undefined) config.autoplay = items.autoplay;
       if (items.autoUnmute !== undefined) config.autoUnmute = items.autoUnmute;
       if (items.volume !== undefined) config.volume = items.volume;
       if (items.loop !== undefined) config.loop = items.loop;
       if (items.showBadge !== undefined) config.showBadge = items.showBadge;
+      resolve();
     });
 
     chrome.storage.onChanged.addListener((changes) => {
@@ -84,14 +86,17 @@
         if (currentActive?.audio) currentActive.audio.loop = config.loop;
       }
     });
-  }
+  });
 
   // --- 1. ĐỌC CACHE TỪ DOM VÀ LẮNG NGHE SỰ KIỆN TỪ INJECTED SCRIPT ---
+  let lastTrackCache = '';
   function readInitialCache() {
     const cacheEl = document.getElementById('__ig_music_cache__');
-    if (cacheEl && cacheEl.textContent) {
+    const serialized = cacheEl?.textContent;
+    if (serialized && serialized !== lastTrackCache) {
       try {
-        const list = JSON.parse(cacheEl.textContent);
+        const list = JSON.parse(serialized);
+        lastTrackCache = serialized;
         if (Array.isArray(list)) {
           list.forEach(saveTrackLocally);
         }
@@ -119,7 +124,7 @@
       updateFeedBarForPost(track.code, track, 'ready');
     }
     processInspectQueue();
-    scanAndAttachPlayers();
+    schedulePlayerScan();
   });
 
   window.addEventListener('__IG_AUDIO_NOT_FOUND__', (event) => {
@@ -132,9 +137,6 @@
     }
     processInspectQueue();
   });
-
-  readInitialCache();
-  window.dispatchEvent(new CustomEvent('__IG_CONTENT_READY__'));
 
   // --- 2. ICONS SVG ---
   const SVG_SPEAKER_ON = `
@@ -706,64 +708,112 @@
     return -1;
   }
 
-  function getPostMediaFromDOM(postContainer) {
-    if (!postContainer) return [];
-    const items = [];
-    const seenUrls = new Set();
-
-    // 1. Kiểm tra ảnh bài viết (loại trừ avatar, header, icon)
-    const imgs = Array.from(postContainer.querySelectorAll('img')).filter(img => {
-      if (img.closest('header') || img.closest('aside')) return false;
-      const rect = img.getBoundingClientRect();
-      return rect.width > 160 && rect.height > 160 && img.naturalWidth > 150;
-    });
-
-    // 2. Kiểm tra video bài viết (bắt buộc videoWidth > 0 để loại bỏ thẻ phát nhạc ngầm)
-    const videos = Array.from(postContainer.querySelectorAll('video')).filter(v => {
-      const style = window.getComputedStyle(v);
-      const isVisible = style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity || '1') > 0.1;
-      return isVisible && v.videoWidth > 0 && v.videoHeight > 0 && v.offsetWidth > 160;
-    });
-
-    // Nếu bài viết có ảnh lớn và không có video hiển thị hình ảnh -> ĐÂY LÀ BÀI VIẾT ẢNH (KỂ CẢ CÓ NHẠC NỀN)
-    if (imgs.length > 0 && videos.length === 0) {
-      for (const img of imgs) {
-        let url = img.currentSrc || img.src;
-        if (img.srcset) {
-          const parts = img.srcset.split(',').map(s => s.trim().split(' '));
-          const best = parts.sort((a, b) => parseInt(b[1] || '0') - parseInt(a[1] || '0'))[0];
-          if (best && best[0]) url = best[0];
-        }
-        if (url && !seenUrls.has(url)) {
-          seenUrls.add(url);
-          items.push({ type: 'image', url });
-        }
-      }
-      return items;
+  function getSlideVideoSource(video) {
+    let source;
+    const receive = event => { source = event.detail; };
+    video.addEventListener('__IG_SLIDE_VIDEO__', receive);
+    video.dispatchEvent(new CustomEvent('__IG_REQUEST_SLIDE_VIDEO__', { bubbles: true }));
+    video.removeEventListener('__IG_SLIDE_VIDEO__', receive);
+    for (const url of [source?.url, video.currentSrc, video.src, video.querySelector('source')?.src]) {
+      if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || isDashAudioUrl(url) ||
+          /[?&]byte(start|end)=/i.test(url) || !/\.mp4(?:[?#]|$)|\/v\/t50\.|\/o1\/v\//i.test(url)) continue;
+      return { url, mediaId: source?.mediaId };
     }
+    return source?.mediaId ? { mediaId: source.mediaId } : null;
+  }
 
-    // Nếu là video bài viết:
-    if (videos.length > 0) {
-      for (const vid of videos) {
-        const src = vid.currentSrc || vid.src;
-        if (src && !seenUrls.has(src)) {
-          seenUrls.add(src);
-          items.push({ type: 'video', url: src });
+  // Chụp trạng thái ngay khi bấm tải, trước khi chờ danh sách media trả về.
+  function snapshotPostSlide(post, shortcode) {
+    const pageIndex = shortcode && getPageShortcode() === shortcode
+      ? Number(new URLSearchParams(location.search).get('img_index')) - 1 : -1;
+    const tabs = Array.from(post?.querySelectorAll('[role="tablist"] [role="tab"]') || []);
+    const tabIndex = tabs.findIndex(tab => tab.matches('[aria-selected="true"], [aria-current="true"]'));
+    const slides = new Map();
+    let active = null;
+    let largest = 0;
+    for (const el of post?.querySelectorAll('img, video') || []) {
+      if (el.closest('header, aside, .ig-music-feed-bar')) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 160 || rect.height <= 160) continue;
+      const video = el.tagName === 'VIDEO';
+      const li = el.closest('li');
+      const src = el.currentSrc || el.src;
+      const best = el.srcset?.split(',').map(s => s.trim().split(/\s+/))
+        .sort((a, b) => parseFloat(b[1]) - parseFloat(a[1]))[0]?.[0];
+      const item = { type: video ? 'video' : 'image', url: best || src, src, poster: el.poster, li, el };
+      const key = li || src || el;
+      if (!slides.has(key) || video) slides.set(key, item);
+      if (el.closest('[aria-hidden="true"]') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+
+      // Các slide đã nạp sẵn có thể ở ngoài vùng cắt nhưng vẫn có kích thước đầy đủ.
+      let left = Math.max(0, rect.left), right = Math.min(innerWidth, rect.right);
+      for (let p = el.parentElement; p && right > left; p = p.parentElement) {
+        if (p === post || getComputedStyle(p).overflowX !== 'visible') {
+          const box = p.getBoundingClientRect();
+          left = Math.max(left, box.left);
+          right = Math.min(right, box.right);
         }
+        if (p === post) break;
       }
-      return items;
-    }
-
-    // Fallback:
-    for (const img of imgs) {
-      let url = img.currentSrc || img.src;
-      if (url && !seenUrls.has(url)) {
-        seenUrls.add(url);
-        items.push({ type: 'image', url });
+      const area = Math.max(0, right - left) * rect.height;
+      const sameSlide = li && active?.li === li;
+      if (sameSlide && active.type === 'video' && !video) continue;
+      if (area > largest || (area && video && (area === largest || sameSlide))) {
+        active = item;
+        largest = area;
       }
     }
+    const li = active?.li;
+    if (active?.type === 'video') {
+      const source = getSlideVideoSource(active.el);
+      active.url = source?.url;
+      active.mediaId = source?.mediaId;
+      const preview = li?.querySelector('img');
+      active.preview = preview?.currentSrc || preview?.src;
+    }
+    const position = Number(li?.getAttribute('aria-posinset')) - 1;
+    const index = Number.isInteger(pageIndex) && pageIndex >= 0 ? pageIndex : tabIndex >= 0 ? tabIndex : position;
+    const siblings = li ? Array.from(li.parentElement.children).filter(node => node.tagName === 'LI') : [];
+    const files = Array.from(slides.values()).filter(item => item.url && !item.url.startsWith('blob:'));
+    // Instagram có thể chỉ giữ 2–3 slide trong DOM. Đo vị trí trên cả dải thay vì đếm các li còn lại.
+    let railIndex = -1, railCount = 0;
+    if (li) {
+      const rail = li.parentElement.getBoundingClientRect();
+      const cell = li.getBoundingClientRect();
+      const offset = (cell.left - rail.left) / cell.width;
+      if (Number.isFinite(offset) && offset >= 0 && Math.abs(offset - Math.round(offset)) < 0.05) {
+        railIndex = Math.round(offset);
+        railCount = Math.round(rail.width / cell.width);
+      }
+    }
+    return { index, active, files, count: siblings.length, offset: siblings.indexOf(li), railIndex, railCount };
+  }
 
-    return items;
+  function findCurrentPostItem(snapshot, items) {
+    const { active, index, files, count, offset } = snapshot;
+    if (items === files) return items.indexOf(active);
+    const atSlide = n => items.findIndex((item, i) => (item.slideIndex ?? i) === n);
+    if (index >= 0 && active?.type !== 'video') return atSlide(index);
+    if (!active) return -1;
+
+    // Trên feed, Instagram thường giữ lại vài slide quanh vị trí hiện tại.
+    // Đối chiếu tên tệp CDN thay vì dùng thứ tự của nhóm slide đó.
+    const filename = url => url?.split('?')[0].split('/').pop();
+    const mediaId = value => String(value).split('_')[0];
+    const names = new Set([active.src, active.url, active.poster, active.preview].map(filename).filter(Boolean));
+    const matches = items.filter(item => (active.type !== 'video' || item.type === 'video') &&
+      ((active.mediaId && mediaId(active.mediaId) === mediaId(item.mediaId)) ||
+       names.has(filename(item.url)) || names.has(filename(item.poster))));
+    if (matches.length === 1) return items.indexOf(matches[0]);
+    if (index >= 0 && items[atSlide(index)]?.type === active.type) return atSlide(index);
+    if (active.type === 'video' && active.url) return -1;
+    if (count === items.length && offset >= 0 && items[atSlide(offset)]?.type === active.type) return atSlide(offset);
+    if (active.type === 'video' && (snapshot.railIndex >= count || snapshot.railCount === items.length) &&
+        items[atSlide(snapshot.railIndex)]?.type === 'video') {
+      return atSlide(snapshot.railIndex);
+    }
+    const sameType = items.filter(item => item.type === active.type);
+    return sameType.length === 1 ? items.indexOf(sameType[0]) : -1;
   }
 
   // --- TẢI FILE NÉN .ZIP ---
@@ -825,7 +875,7 @@
   }
 
   // --- TẢI TỪNG FILE RIÊNG LẺ ---
-  async function executeIndividualDownload(shortcode, items, downloadBtn) {
+  async function executeIndividualDownload(shortcode, items, downloadBtn, slideNumber = null) {
     if (downloadBtn._isDownloading) return;
     downloadBtn._isDownloading = true;
 
@@ -839,7 +889,7 @@
         const isVideo = item.type === 'video' || item.url.includes('.mp4');
         const ext = isVideo ? 'mp4' : 'jpg';
         const filename = items.length === 1
-          ? `instagram_${shortcode || 'post'}.${ext}`
+          ? `instagram_${shortcode || 'post'}${slideNumber ? '_' + slideNumber : ''}.${ext}`
           : `instagram_${shortcode || 'post'}_${i + 1}.${ext}`;
 
         await downloadUrlAsBlob(item.url, filename);
@@ -865,14 +915,19 @@
     }
   }
 
-  // --- DIALOG CHỌN HÌNH THỨC TẢI (.ZIP HOẶC TỪNG FILE) ---
-  function showDownloadChoiceDialog({ shortcode, items, downloadBtn }) {
+  function showDownloadChoiceDialog({ shortcode, items, downloadBtn, currentIndex, activeVideo }) {
     document.querySelectorAll('.ig-download-dialog-overlay').forEach(el => el.remove());
 
     const overlay = document.createElement('div');
     overlay.className = 'ig-download-dialog-overlay';
 
     const zipIconUrl = chrome.runtime.getURL('icons/zip.png');
+    const current = items[currentIndex] || activeVideo;
+    const slideNumber = currentIndex < 0 ? null : (current?.slideIndex ?? currentIndex) + 1;
+    const total = Math.max(items.length, (items.at(-1)?.slideIndex ?? -1) + 1);
+    const description = current && !slideNumber ? IGT_I18N.html('onlyCurrentVideo') : current
+      ? IGT_I18N.html(current.type === 'video' ? 'currentVideo' : 'currentPhoto', slideNumber, total)
+      : IGT_I18N.html('currentUnknown');
 
     overlay.innerHTML = `
       <div class="ig-download-dialog" role="dialog" aria-modal="true">
@@ -880,8 +935,15 @@
           <span class="ig-dl-title">${IGT_I18N.html("VI_0289", items.length)}</span>
           <button class="ig-dl-close-btn" type="button" title="${IGT_I18N.html("VI_0052")}">&times;</button>
         </div>
-        <div class="ig-download-dialog-desc">${IGT_I18N.html("VI_0290")}</div>
         <div class="ig-download-dialog-actions">
+          <button class="ig-dl-choice-btn btn-current" type="button" ${current ? '' : 'disabled'}>
+            ${SVG_DOWNLOAD}
+            <div class="ig-choice-info">
+              <strong>${IGT_I18N.html('downloadCurrent')}</strong>
+              <small>${description}</small>
+            </div>
+          </button>
+          <div class="ig-dl-all-heading">${IGT_I18N.html("VI_0290", items.length)}</div>
           <button class="ig-dl-choice-btn btn-zip" type="button">
             <img src="${zipIconUrl}" class="ig-choice-zip-icon" alt="ZIP">
             <div class="ig-choice-info">
@@ -913,6 +975,13 @@
       if (e.target === overlay) close();
     });
 
+    overlay.querySelector('.btn-current').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!current) return;
+      close();
+      executeIndividualDownload(shortcode, [current], downloadBtn, slideNumber);
+    });
+
     overlay.querySelector('.btn-zip').addEventListener('click', (e) => {
       e.stopPropagation();
       close();
@@ -931,39 +1000,47 @@
   // --- HÀM TẢI BÀI VIẾT TỔNG HỢP ---
   async function downloadAllPostMedia(shortcode, postContainer, downloadBtn) {
     if (downloadBtn._isDownloading) return;
+    downloadBtn._isDownloading = true;
 
     const originalHtml = downloadBtn.innerHTML;
     downloadBtn.innerHTML = SVG_SPINNER;
     downloadBtn.classList.add('downloading');
 
     try {
+      const snapshot = snapshotPostSlide(postContainer, shortcode);
       let items = [];
       if (shortcode) {
         items = await requestPostMedia(shortcode);
       }
 
       if (!items || items.length === 0) {
-        items = getPostMediaFromDOM(postContainer);
+        items = snapshot.files;
       }
+      const activeVideo = snapshot.active?.type === 'video' && snapshot.active.url ? snapshot.active : null;
+      const currentIndex = findCurrentPostItem(snapshot, items);
 
       downloadBtn.innerHTML = originalHtml;
       downloadBtn.classList.remove('downloading');
+      downloadBtn._isDownloading = false;
 
       if (!items || items.length === 0) {
         console.warn('[IG Downloader] No media found for post:', shortcode);
         return;
       }
 
-      if (items.length === 1) {
+      if (items.length === 1 && snapshot.active?.type === 'video' && currentIndex < 0) {
+        if (activeVideo) await executeIndividualDownload(shortcode, [activeVideo], downloadBtn);
+        else showDownloadChoiceDialog({ shortcode, items, downloadBtn, currentIndex, activeVideo });
+      } else if (items.length === 1) {
         // Chỉ có 1 file ảnh hoặc 1 video: Tải trực tiếp không cần hỏi
         await executeIndividualDownload(shortcode, items, downloadBtn);
       } else {
-        // Có từ 2 file trở lên: Hiện popup để người dùng lựa chọn ZIP hay Từng file
-        showDownloadChoiceDialog({ shortcode, items, downloadBtn });
+        showDownloadChoiceDialog({ shortcode, items, downloadBtn, currentIndex, activeVideo });
       }
 
     } catch (err) {
       console.error('[IG Downloader] Error:', err);
+      downloadBtn._isDownloading = false;
       downloadBtn.innerHTML = originalHtml;
       downloadBtn.classList.remove('downloading');
     }
@@ -1134,7 +1211,8 @@
     if (activeInspections.size >= 2 || inspectQueue.size === 0) return;
 
     const iterator = inspectQueue.values();
-    const nextCode = iterator.next().value;
+    const pageCode = getPageShortcode();
+    const nextCode = inspectQueue.has(pageCode) ? pageCode : iterator.next().value;
     inspectQueue.delete(nextCode);
     activeInspections.add(nextCode);
 
@@ -1239,6 +1317,7 @@
   function updateFeedBarForPost(shortcode, track, state) {
     const bars = document.querySelectorAll(`.ig-music-feed-bar[data-ig-shortcode="${shortcode}"]`);
     bars.forEach(bar => {
+      if (bar._hasAudioBinding && (state === 'ready' || state === 'no-music')) return;
       bar.classList.remove('state-loading', 'state-ready', 'state-no-music');
       bar.classList.add(`state-${state}`);
 
@@ -1283,12 +1362,15 @@
 
         // Nếu ở Modal Dialog hoặc Trang đơn /p/ và có bật Autoplay:
         const isModalOrDirect = Boolean(bar.closest('div[role="dialog"]') || window.location.pathname.includes('/p/'));
-        if (isModalOrDirect && config.autoplay && !currentActive && !(hasSoundSessionChoice && !isSoundSessionActive)) {
-          setTimeout(() => {
-            if (bar.isConnected && !currentActive) {
-              speakerBtn.click();
-            }
-          }, 250);
+        if (isModalOrDirect) {
+          settingsReady.then(() => {
+            if (!config.autoplay || !bar.isConnected || currentActive || !bar._audio.paused ||
+                (hasSoundSessionChoice && !isSoundSessionActive)) return;
+            const pageCode = getPageShortcode();
+            if (pageCode && pageCode !== shortcode) return;
+            const dialog = getActivePostDialog();
+            if (dialog ? dialog.contains(bar) : pageCode === shortcode) speakerBtn.click();
+          });
         }
       } else if (state === 'no-music') {
         contentArea.innerHTML = `
@@ -1321,8 +1403,11 @@
     const clipDurationSec = (track.clipDurationMs || 30000) / 1000;
     const endSec = startSec + clipDurationSec;
 
-    const audio = new Audio(track.audioUrl);
-    audio.preload = 'none';
+    const audio = new Audio();
+    const warm = !document.hidden && !navigator.connection?.saveData && !(hasSoundSessionChoice && !isSoundSessionActive);
+    const direct = getPageShortcode() === track.code || bar.closest('div[role="dialog"]');
+    audio.preload = warm ? (direct && config.autoplay ? 'auto' : 'metadata') : 'none';
+    audio.src = track.audioUrl;
     audio.volume = config.volume;
 
     const applyStartTime = () => {
@@ -1333,7 +1418,6 @@
       }
     };
     audio.addEventListener('loadedmetadata', applyStartTime);
-    audio.addEventListener('canplay', applyStartTime);
 
     const updatePausedUI = () => {
       speakerBtn.innerHTML = SVG_SPEAKER_MUTED;
@@ -4765,6 +4849,18 @@
     }
   }, true);
 
+  // Gộp các sự kiện nhạc cùng khung hình, tránh quét lại DOM cho từng bản ghi cache.
+  let pendingPlayerScan = false;
+  function schedulePlayerScan() {
+    if (pendingPlayerScan) return;
+    pendingPlayerScan = true;
+    const schedule = getPageShortcode() ? queueMicrotask : requestAnimationFrame;
+    schedule(() => {
+      pendingPlayerScan = false;
+      scanAndAttachPlayers();
+    });
+  }
+
   function scanAndAttachPlayers() {
     readInitialCache();
     scanAndAttachStoryDownload();
@@ -4888,7 +4984,7 @@
     verifyActiveAudioMatchesCurrentView();
     cleanupIfPostClosed();
     scanAndAttachProfileDownload();
-    setTimeout(scanAndAttachPlayers, 100);
+    schedulePlayerScan();
     setTimeout(scanAndAttachPlayers, 400);
   });
 
@@ -4896,7 +4992,7 @@
     pauseCurrentAudio();
     setTimeout(cleanupIfPostClosed, 40);
     setTimeout(scanAndAttachProfileDownload, 60);
-    setTimeout(scanAndAttachPlayers, 150);
+    schedulePlayerScan();
   });
 
   window.addEventListener('keydown', (e) => {
@@ -5026,6 +5122,10 @@
     }
     if (!hasStructuralChanges) return;
 
+    if (mutations.some(change => Array.from(change.addedNodes).some(node =>
+      node.nodeType === 1 && (node.matches('article, [role="dialog"]') || node.querySelector('article, [role="dialog"]'))
+    ))) schedulePlayerScan();
+
     if (window.location.pathname.includes('/stories/')) {
       if (!storyFastTimer) {
         storyFastTimer = setTimeout(() => {
@@ -5057,7 +5157,10 @@
 
   observer.observe(document.body, { childList: true, subtree: true });
 
-  setTimeout(scanAndAttachPlayers, 150);
+  // Chỉ báo sẵn sàng khi observer và các thành phần phát nhạc đã khởi tạo.
+  readInitialCache();
+  window.dispatchEvent(new CustomEvent('__IG_CONTENT_READY__'));
+  schedulePlayerScan();
   setTimeout(scanAndAttachPlayers, 600);
   setTimeout(scanAndAttachProfileDownload, 200);
   setTimeout(scanAndAttachProfileDownload, 800);

@@ -589,6 +589,8 @@
 }
 
 .ig-download-dialog {
+  max-height: 92dvh !important;
+  overflow-y: auto !important;
   background: #242424 !important;
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
   border-radius: 14px !important;
@@ -635,11 +637,13 @@
   color: #ffffff !important;
 }
 
-.ig-download-dialog-desc {
-  font-size: 13px !important;
-  color: rgba(255, 255, 255, 0.75) !important;
-  margin-bottom: 16px !important;
-  line-height: 1.4 !important;
+.ig-dl-all-heading {
+  margin-top: 6px !important;
+  padding-top: 14px !important;
+  border-top: 1px solid #ffffff24 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #fff !important;
 }
 
 .ig-download-dialog-actions {
@@ -670,12 +674,25 @@
   transform: translateY(-1px) !important;
 }
 
-.ig-dl-choice-btn.btn-zip {
+.ig-dl-choice-btn.btn-current svg {
+  width: 32px !important;
+  height: 32px !important;
+  flex-shrink: 0 !important;
+  color: #ff91a7 !important;
+}
+
+.ig-dl-choice-btn.btn-current:disabled {
+  opacity: .7 !important;
+  cursor: default !important;
+  transform: none !important;
+}
+
+.ig-dl-choice-btn.btn-current:enabled {
   border-color: rgba(220, 39, 67, 0.5) !important;
   background: rgba(220, 39, 67, 0.12) !important;
 }
 
-.ig-dl-choice-btn.btn-zip:hover {
+.ig-dl-choice-btn.btn-current:enabled:hover {
   background: rgba(220, 39, 67, 0.25) !important;
   border-color: rgba(220, 39, 67, 0.8) !important;
 }

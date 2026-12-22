@@ -244,9 +244,25 @@ globalThis.IGT_I18N_MESSAGES = {
     "vi": "Xem ảnh",
     "en": "View photo"
   },
+  "coverZoom": {
+    "vi": "Phóng to ảnh bìa Tin nổi bật",
+    "en": "Enlarge Highlight cover"
+  },
+  "coverRestore": {
+    "vi": "Thu nhỏ ảnh bìa Tin nổi bật",
+    "en": "Reduce Highlight cover"
+  },
+  "avatarZoom": {
+    "vi": "Phóng to ảnh đại diện",
+    "en": "Enlarge profile photo"
+  },
+  "avatarRestore": {
+    "vi": "Thu nhỏ ảnh đại diện",
+    "en": "Reduce profile photo"
+  },
   "VI_0065": {
-    "vi": "Tải ảnh Full HD",
-    "en": "Download Full HD photo"
+    "vi": "Tải ảnh",
+    "en": "Download photo"
   },
   "VI_0066": {
     "vi": "@{0} • Tin nổi bật",
@@ -353,28 +369,48 @@ globalThis.IGT_I18N_MESSAGES = {
     "en": "Download post ({0} files)"
   },
   "VI_0290": {
-    "vi": "Bài viết có nhiều ảnh/video. Bạn muốn tải theo hình thức nào?",
-    "en": "This post contains multiple photos/videos. How would you like to download them?"
+    "vi": "Tải toàn bộ bài viết ({0} tệp)",
+    "en": "Download entire post ({0} files)"
+  },
+  "downloadCurrent": {
+    "vi": "Tải tệp đang xem",
+    "en": "Download current file"
+  },
+  "currentPhoto": {
+    "vi": "Ảnh {0} / {1} · Chỉ tải ảnh này",
+    "en": "Photo {0} of {1} · This photo only"
+  },
+  "onlyCurrentVideo": {
+    "vi": "Chỉ tải video đang xem (.mp4)",
+    "en": "Only the current video (.mp4)"
+  },
+  "currentVideo": {
+    "vi": "Video {0} / {1} · Chỉ tải video này",
+    "en": "Video {0} of {1} · This video only"
+  },
+  "currentUnknown": {
+    "vi": "Chưa xác định được tệp. Hãy mở lại bài viết và thử lại.",
+    "en": "Couldn’t identify the file. Reopen the post and try again."
   },
   "VI_0291": {
-    "vi": "Nén thành 1 file .ZIP (Khuyên dùng)",
-    "en": "Compress into one .ZIP file (Recommended)"
+    "vi": "Tải tất cả dưới dạng ZIP",
+    "en": "Download all as ZIP"
   },
   "VI_0292": {
-    "vi": "Gọn gàng trong 1 tệp, không bị trình duyệt chặn",
-    "en": "Keep everything in one file without being blocked by the browser"
+    "vi": "Gộp ảnh và video vào một tệp ZIP",
+    "en": "Save all photos and videos in one archive"
   },
   "VI_0293": {
-    "vi": "Tải từng file riêng lẻ",
-    "en": "Download files individually"
+    "vi": "Tải tất cả thành các tệp riêng",
+    "en": "Download all as separate files"
   },
   "VI_0294": {
     "vi": "Tải lần lượt từng ảnh/video (.jpg, .mp4)",
     "en": "Download each photo/video separately (.jpg, .mp4)"
   },
   "VI_0295": {
-    "vi": "Tải toàn bộ bài viết (ảnh & video)",
-    "en": "Download entire post (photos & videos)"
+    "vi": "Tải ảnh hoặc video đang xem hoặc toàn bộ bài viết",
+    "en": "Download the current photo or video, or the entire post"
   },
   "VI_0296": {
     "vi": "Phát nhạc",
@@ -769,9 +805,13 @@ globalThis.IGT_I18N_MESSAGES = {
     "en": "Done & Close"
   },
   "VI_1098": {
-    "vi": "InstaTweaks v3.3: Diffing Engine (Follow/Unfollow), Phân tích Tương hỗ & Bạn chung, Watchlist, Safe Scanner, Stealth Story & DM.",
-    "en": "InstaTweaks v3.3: Diffing Engine (Follow/Unfollow), Mutual & Common Connection Analysis, Watchlist, Safe Scanner, Anonymous Story Viewing & Message Reading."
+    "vi": "InstaTweaks v3.4: Diffing Engine (Follow/Unfollow), Phân tích Tương hỗ & Bạn chung, Watchlist, Safe Scanner, Stealth Story & DM.",
+    "en": "InstaTweaks v3.4: Diffing Engine (Follow/Unfollow), Mutual & Common Connection Analysis, Watchlist, Safe Scanner, Anonymous Story Viewing & Message Reading."
   },
+  "drawerTheme": { "vi": "Giao diện", "en": "Appearance" },
+  "themeLight": { "vi": "Sáng", "en": "Light" },
+  "themeDark": { "vi": "Tối", "en": "Dark" },
+  "themeSaveError": { "vi": "Không thể lưu giao diện. Vui lòng thử lại.", "en": "Could not save appearance. Please try again." },
   "languageLabel": {
     "vi": "Ngôn ngữ",
     "en": "Language"
