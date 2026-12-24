@@ -1839,13 +1839,41 @@
     });
   }
 
+  // Stories use their own audio session, independent of the Feed/Reels mute choice.
+  let storySoundSessionActive = false;
+
+  function ensureStoryVideoUnmuted(video) {
+    if (!window.location.pathname.includes('/stories/') || config.autoUnmute === false ||
+        !video.isConnected || video.paused || video.ended || video._userMuted ||
+        video !== getActiveStoryVideo()) return;
+
+    // Remember successful audible playback, even after transient user activation expires.
+    if (!video.muted && video.volume > 0) {
+      storySoundSessionActive = true;
+      return;
+    }
+    if (!storySoundSessionActive && !navigator.userActivation?.isActive) return;
+
+    try {
+      if (video.volume === 0) {
+        video.volume = (typeof config.volume === 'number' && config.volume > 0) ? config.volume : 0.8;
+      }
+      if (video.muted) video.muted = false;
+      if (!video.muted && video.volume > 0) storySoundSessionActive = true;
+    } catch (_) { }
+  }
+
   function ensureVideoUnmuted(video, allowSessionRestore = false) {
     if (!video || video._userMuted) return;
     if (isStudioOrModalVideo(video)) {
       return; // Tuyệt đối không can thiệp vào video/live photo bên trong InstaTweaks Studio hoặc Modal Sắp xếp slide
     }
     const isStoryVideo = isStoryOrHighlightVideo(video);
-    const shouldRespectSession = !isStoryVideo && hasSoundSessionChoice;
+    if (isStoryVideo) {
+      ensureStoryVideoUnmuted(video);
+      return;
+    }
+    const shouldRespectSession = hasSoundSessionChoice;
     const canRestoreFromSession = shouldRespectSession && isSoundSessionActive && allowSessionRestore;
     if (shouldRespectSession && !isSoundSessionActive) return;
     // Tương tác bật tiếng có hiệu lực cho cả phiên lướt: Reel tiếp theo đã autoplay
@@ -3146,7 +3174,12 @@
   // trên video đã chạy, đồng thời không can thiệp nếu người dùng đã tự mute video đó.
   document.addEventListener('volumechange', (e) => {
     const video = e.target;
-    if (!isSoundSessionActive || !video || video.tagName !== 'VIDEO' || isStoryOrHighlightVideo(video) || video.paused || video._userMuted || !video._igtAudioIntent) return;
+    if (!video || video.tagName !== 'VIDEO' || video.paused || video._userMuted) return;
+    if (isStoryOrHighlightVideo(video)) {
+      ensureVideoUnmuted(video, true);
+      return;
+    }
+    if (!isSoundSessionActive || !video._igtAudioIntent) return;
     ensureVideoUnmuted(video, true);
   }, { capture: true, passive: true });
 
@@ -3326,6 +3359,7 @@
     const screenCenterX = window.innerWidth / 2;
 
     const videos = Array.from(document.querySelectorAll('video')).filter(v => {
+      if (isStudioOrModalVideo(v)) return false;
       const style = window.getComputedStyle(v);
       if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
 
@@ -4868,6 +4902,7 @@
       hideStorySpeakerButtons();
       scanAndAttachStoryScrubber();
     } else {
+      storySoundSessionActive = false;
       scanAndAttachVideoControllers();
     }
 

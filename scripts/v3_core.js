@@ -9,7 +9,7 @@
 (async function () {
   'use strict';
   await IGT_I18N.ready;
-  const extensionVersion = chrome.runtime.getManifest?.().version || '3.4.0';
+  const extensionVersion = chrome.runtime.getManifest?.().version || '3.4.1';
 
   // --- 0. AN TOÀN EXTENSION CONTEXT (TRÁNH LỖI INVALIDATED KHI RELOAD EXTENSION) ---
   function isExtensionValid() {
