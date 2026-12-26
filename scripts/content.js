@@ -1069,7 +1069,7 @@
       const style = window.getComputedStyle(d);
       if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
 
-      if (d.querySelector('article') || d.querySelector('button[aria-label*="Next"], button[aria-label*="Tiếp"]') || d.querySelector('img[src*="instagram"], img[src*="fbcdn"]')) {
+      if (d.querySelector('article, video') || d.querySelector('button[aria-label*="Next"], button[aria-label*="Tiếp"]') || d.querySelector('img[src*="instagram"], img[src*="fbcdn"]')) {
         return d;
       }
     }
@@ -1132,6 +1132,11 @@
     const isDirectPost = path.includes('/p/');
     const isHome = path === '/';
     const activeDialog = getActivePostDialog();
+
+    if (activeDialog && !activeDialog.contains(currentActive.wrapper)) {
+      pauseCurrentAudio();
+      return;
+    }
 
     // 1. Nếu không ở Home Feed, không ở trang /p/, và không có Dialog nào mở (ví dụ: đang ở grid profile /reposts/):
     // -> Tắt ngay lập tức, không để nhạc chạy ngầm trên trang profile/reposts
@@ -1432,7 +1437,7 @@
     };
 
     const startPlay = () => {
-      if (!isPostViewingContext() || !bar.isConnected || (hasSoundSessionChoice && !isSoundSessionActive)) return;
+      if (!isPostViewingContext() || !bar.isConnected || !canPlayPostAudio(bar) || (hasSoundSessionChoice && !isSoundSessionActive)) return;
 
       pauseCurrentAudio();
       audio.volume = config.volume;
@@ -1442,7 +1447,7 @@
       const playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise.then(() => {
-          if (!isPostViewingContext() || !bar.isConnected) {
+          if (!isPostViewingContext() || !bar.isConnected || !canPlayPostAudio(bar)) {
             audio.pause();
             return;
           }
@@ -1463,7 +1468,7 @@
           updatePausedUI();
           const unlockAudio = () => {
             document.removeEventListener('click', unlockAudio);
-            if (audio.paused && bar.isConnected && isPostViewingContext() && (!hasSoundSessionChoice || isSoundSessionActive)) {
+            if (audio.paused && bar.isConnected && canPlayPostAudio(bar) && isPostViewingContext() && (!hasSoundSessionChoice || isSoundSessionActive)) {
               audio.play().then(updatePlayingUI).catch(() => { });
             }
           };
@@ -1807,6 +1812,7 @@
     const targetVolume = (typeof config.volume === 'number' && config.volume > 0) ? config.volume : 0.8;
     document.querySelectorAll('video').forEach((video) => {
       if (!video.isConnected || isStoryOrHighlightVideo(video) || isStudioOrModalVideo(video)) return;
+      if (isSoundSessionActive && getPlayingDialogVideo() && !video.closest('[role="dialog"]')) return;
       if (isSoundSessionActive) {
         video._userMuted = false;
         video._igtAudioIntent = true;
@@ -1828,6 +1834,7 @@
     const targetVolume = (typeof config.volume === 'number' && config.volume > 0) ? config.volume : 0.8;
     document.querySelectorAll('video').forEach((video) => {
       if (!video.isConnected || isStoryOrHighlightVideo(video) || isStudioOrModalVideo(video)) return;
+      if (getPlayingDialogVideo() && !video.closest('[role="dialog"]')) return;
       try {
         video._userMuted = false;
         video._igtAudioIntent = true;
@@ -1863,8 +1870,68 @@
     } catch (_) { }
   }
 
+  // Khi mở bài viết trong hộp thoại, ưu tiên video chi tiết hơn video nền.
+  let lastPlaybackPath = window.location.pathname;
+  let explorePreviewSizes = new WeakMap();
+
+  function blockOldExplorePreview(video) {
+    const oldSize = explorePreviewSizes.get(video);
+    if (oldSize === undefined) return false;
+    const rect = video.getBoundingClientRect();
+    const centered = rect.left < innerWidth / 2 && rect.right > innerWidth / 2 &&
+      rect.top < innerHeight / 2 && rect.bottom > innerHeight / 2;
+    // Instagram có thể tái sử dụng cùng thẻ video cho màn chi tiết.
+    if (centered && rect.width * rect.height > oldSize * 1.25) {
+      explorePreviewSizes.delete(video);
+      return false;
+    }
+    return true;
+  }
+
+  function handlePlaybackNavigation() {
+    const path = window.location.pathname;
+    if (path === lastPlaybackPath) return;
+    const leavingExplore = /^\/explore(?:\/|$)/.test(lastPlaybackPath);
+    lastPlaybackPath = path;
+    explorePreviewSizes = new WeakMap();
+    if (!leavingExplore || !/^\/(?:reels?|p)\//.test(path)) return;
+    document.querySelectorAll('video').forEach(video => {
+      if (isStudioOrModalVideo(video) || video.closest('[role="dialog"]')) return;
+      const rect = video.getBoundingClientRect();
+      explorePreviewSizes.set(video, rect.width * rect.height);
+      if (!video.paused) video.pause();
+    });
+    pauseCurrentAudio();
+  }
+
+  function getPlayingDialogVideo() {
+    return Array.from(document.querySelectorAll('[role="dialog"] video')).find(video =>
+      video.isConnected && !video.paused && !video.ended && !isStudioOrModalVideo(video) &&
+      video.getClientRects().length > 0
+    ) || null;
+  }
+
+  function pauseVideosBehindPostDialog() {
+    const dialog = getActivePostDialog();
+    if (!dialog) return;
+    document.querySelectorAll('video').forEach(video => {
+      if (!video.paused && !dialog.contains(video) && !isStudioOrModalVideo(video)) video.pause();
+    });
+    if (currentActive && !dialog.contains(currentActive.wrapper)) pauseCurrentAudio();
+  }
+
+  function canPlayPostAudio(bar) {
+    const dialog = getActivePostDialog();
+    return !dialog || dialog.contains(bar);
+  }
+
   function ensureVideoUnmuted(video, allowSessionRestore = false) {
     if (!video || video._userMuted) return;
+    if (blockOldExplorePreview(video)) return;
+    const dialogVideo = getPlayingDialogVideo();
+    const postDialog = getActivePostDialog();
+    if (postDialog && !postDialog.contains(video) && !isStudioOrModalVideo(video)) return;
+    if (dialogVideo && !video.closest('[role="dialog"]') && !isStudioOrModalVideo(video)) return;
     if (isStudioOrModalVideo(video)) {
       return; // Tuyệt đối không can thiệp vào video/live photo bên trong InstaTweaks Studio hoặc Modal Sắp xếp slide
     }
@@ -2644,6 +2711,7 @@
       if (loopedToStart && video._igtAudioIntent && !video._userMuted) {
         const restoreAudio = () => {
           if (!video.isConnected || !video._igtAudioIntent || video._userMuted) return;
+          if (getPlayingDialogVideo() && !video.closest('[role="dialog"]') && !isStudioOrModalVideo(video)) return;
           if (video.muted || video.volume === 0) {
             video.muted = false;
             video.volume = savedVolume > 0 ? savedVolume : (config.volume || 0.8);
@@ -3160,6 +3228,29 @@
   // LẮNG NGHE SỰ KIỆN PHÁT CỦA MỌI VIDEO TRÊN TRANG ĐỂ TỰ ĐỘNG BẬT TIẾNG (Feed, Reels, Dialog, Stories)
   document.addEventListener('play', (e) => {
     if (e.target && e.target.tagName === 'VIDEO') {
+      const video = e.target;
+      if (!isStudioOrModalVideo(video)) {
+        if (blockOldExplorePreview(video)) {
+          video.pause();
+          return;
+        }
+        const dialog = getActivePostDialog();
+        if (dialog && !dialog.contains(video)) {
+          video.pause();
+          return;
+        }
+        pauseVideosBehindPostDialog();
+        if (video.closest('[role="dialog"]')) {
+          document.querySelectorAll('video').forEach(other => {
+            if (other !== video && !other.paused && !other.closest('[role="dialog"]') && !isStudioOrModalVideo(other)) {
+              other.pause();
+            }
+          });
+        } else if (getPlayingDialogVideo()) {
+          video.pause();
+          return;
+        }
+      }
       ensureVideoUnmuted(e.target);
     }
   }, { capture: true, passive: true });
@@ -5016,6 +5107,7 @@
 
   // --- 10. SỰ KIỆN ĐIỀU HƯỚNG VÀ ĐÓNG BÀI VIẾT ---
   window.addEventListener('__IG_NAVIGATED__', () => {
+    handlePlaybackNavigation();
     verifyActiveAudioMatchesCurrentView();
     cleanupIfPostClosed();
     scanAndAttachProfileDownload();
@@ -5024,6 +5116,7 @@
   });
 
   window.addEventListener('popstate', () => {
+    handlePlaybackNavigation();
     pauseCurrentAudio();
     setTimeout(cleanupIfPostClosed, 40);
     setTimeout(scanAndAttachProfileDownload, 60);
@@ -5147,6 +5240,7 @@
   let storyFastTimer = null;
   const observer = new MutationObserver((mutations) => {
     if (document.hidden) return;
+    pauseVideosBehindPostDialog();
     // Chỉ kích hoạt khi có phần tử thực sự thêm/bớt trong DOM
     let hasStructuralChanges = false;
     for (let i = 0; i < mutations.length; i++) {
